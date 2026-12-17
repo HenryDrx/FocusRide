@@ -41,9 +41,7 @@ import MapKit
         didSet { UserDefaults.standard.set(hiddenPillSession?.uuidString, forKey: "hiddenPillSession") }
     }
     @Published var showingAmbient = false
-    @Published var remindersEnabled = UserDefaults.standard.bool(forKey: "FocusRideRemindersEnabled") {
-        didSet { UserDefaults.standard.set(remindersEnabled, forKey: "FocusRideRemindersEnabled") }
-    }
+    @Published var departure: FocusDeparture
     @Published var reminderApps = UserDefaults.standard.dictionary(forKey: "FocusRideReminderApps") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(reminderApps, forKey: "FocusRideReminderApps") }
     }
@@ -92,6 +90,12 @@ import MapKit
 
     init(file: JournalFile) {
         self.file = file
+        let defaults = UserDefaults.standard
+        let timed = defaults.object(forKey: "FocusRideTimed") as? Bool ?? true
+        let minutes = Int(defaults.string(forKey: "FocusRideTripMinutes") ?? "") ?? 25
+        let hyperfocus = defaults.bool(forKey: "FocusRideRemindersEnabled") &&
+                         defaults.dictionary(forKey: "FocusRideReminderApps")?.isEmpty == false
+        departure = FocusDeparture(minutes: timed ? minutes : nil, mode: hyperfocus ? .hyperfocus : .focus)
         do { catalog = try JourneyCatalog.load() }
         catch { catalog = (try? USRoadTrip()).map { [$0] } ?? [] }
         atlas = try? RoadAtlas()
@@ -235,13 +239,19 @@ import MapKit
         }
     }
 
-    func beginTrip(task: String, target: Double?, route: USRoadTrip? = nil, pace: Double = 1, goal: Int? = nil, saved: SavedJourney? = nil) {
-        guard let tripRoute = route ?? self.tripRoute else { return }
-        if let saved { userRoutes[saved.info.id] = tripRoute }
+    func ignite(on route: USRoadTrip, pace: Double, saved: SavedJourney?) {
+        guard departure.step == .cockpit, !journal.manualRideActive, !showingAmbient else { return }
+        let draft = departure
+        let apps = Set(reminderApps.keys)
         now = Date()
-        let apps = remindersEnabled && !reminderApps.isEmpty ? Set(reminderApps.keys) : nil
-        commit { $0.beginTrip(task: task, target: target, on: tripRoute, at: now, pace: pace, lapGoal: goal, saved: saved, watchedApps: apps) }
-        if session != nil { showingAmbient = false }
+        commit { $0.startFocus(draft, on: route, at: now, reminderApps: apps, pace: pace, saved: saved) }
+        guard session != nil else { return }
+        if let saved { userRoutes[saved.info.id] = route }
+        let defaults = UserDefaults.standard
+        defaults.set(draft.minutes != nil, forKey: "FocusRideTimed")
+        if let minutes = draft.minutes { defaults.set(String(minutes), forKey: "FocusRideTripMinutes") }
+        defaults.set(draft.mode == .hyperfocus, forKey: "FocusRideRemindersEnabled")
+        departure = FocusDeparture(minutes: draft.minutes, mode: draft.mode)
     }
     func setTripTarget(_ seconds: Double?) { now = Date(); commit { $0.changeTripTarget(seconds, on: tripRoute, at: now) } }
     func pauseTrip() {

@@ -15,31 +15,23 @@ struct AmbientExclusions: View {
 struct ActivityAppPicker: View {
     @Binding var selected: [String: String]
     let ambient: Bool
-    var reminders: Binding<Bool>? = nil
     @State private var candidates: [String: String] = [:]
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text(ambient ? "Excluded apps" : "App reminders").font(serif(23))
+                Text(ambient ? "Excluded apps" : "Hyperfocus apps").font(serif(23))
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text(ambient ? "Ambient pauses while a checked app is in front. These choices apply to all Ambient drives." : "After 15 seconds in a selected app, the floating timer and menu bar gently remind you of your task.")
+            Text(ambient ? "Ambient pauses while a checked app is in front. These choices apply to all Ambient drives." : "During Hyperfocus, spending 15 seconds in a checked app triggers a reminder. You can still use the app.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let reminders {
-                Toggle("Remind me during focus sessions", isOn: reminders)
-                    .disabled(selected.isEmpty)
-            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach(candidates.keys.sorted { candidates[$0]! < candidates[$1]! }, id: \.self) { id in
                         Toggle(candidates[id] ?? id, isOn: Binding(
                             get: { selected[id] != nil },
-                            set: { flag in
-                                selected[id] = flag ? candidates[id] : nil
-                                if flag || selected.isEmpty { reminders?.wrappedValue = flag }
-                            }))
+                            set: { selected[id] = $0 ? candidates[id] : nil }))
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.frame(height: 174)
@@ -52,7 +44,6 @@ struct ActivityAppPicker: View {
                     let name = url.deletingPathExtension().lastPathComponent
                     candidates[id] = name
                     selected[id] = name
-                    reminders?.wrappedValue = true
                 }
             }
         }.padding(20).frame(width: 335)

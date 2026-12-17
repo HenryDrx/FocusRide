@@ -5,11 +5,11 @@ struct FocusTimer: View {
     @ObservedObject var model: RideModel
     let route: USRoadTrip
     let review: TripEntry?
-    let target: Double?
-    let start: () -> Void
-    @Binding var task: String
     @Binding var editing: Bool
-    let setTarget: (Double?) -> Void
+    let chooseApps: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var target: Double? { model.departure.target }
+    private var preparing: Bool { session == nil && review == nil }
     private var session: TripSession? { model.session }
 
     var body: some View {
@@ -18,14 +18,20 @@ struct FocusTimer: View {
                 running(session)
             } else if let review {
                 finished(review)
+            } else if model.departure.step == .mode {
+                ModePicker(draft: $model.departure, appCount: model.reminderApps.count, chooseApps: chooseApps)
             } else {
                 HStack(spacing: 18) {
                     timerButton
                     Spacer(minLength: 0)
-                    Button(action: start) {
-                        Label("Start focus", systemImage: "play.fill")
+                    Button { model.departure.confirmTime() } label: {
+                        HStack {
+                            Text("Continue")
+                            Image(systemName: "arrow.right")
+                        }
                     }.buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
                 }
+                TimeRuler(minutes: model.departure.minutes) { model.departure.setDuration($0) }
                 if let daily = model.journal.currentDaily, daily.livePaused == false {
                     Text("Ambient pauses while you focus.").font(.callout).foregroundStyle(Ink.muted)
                 }
@@ -33,13 +39,14 @@ struct FocusTimer: View {
         }
         .foregroundStyle(Ink.text)
         .padding(.horizontal, 22).padding(.vertical, 18)
-        .frame(width: 412)
+        .frame(width: preparing ? 464 : 412)
         .background {
             RoundedRectangle(cornerRadius: 27, style: .continuous)
                 .fill(.white.opacity(0.97))
                 .shadow(color: Ink.forest.opacity(0.16), radius: 17, y: 6)
                 .shadow(color: Ink.forest.opacity(0.08), radius: 3, y: 1)
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.departure.step)
     }
 
     private var timerButton: some View {
@@ -61,8 +68,8 @@ struct FocusTimer: View {
                 }.font(.system(size: 40, weight: .semibold, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.70)
                 HStack(spacing: 6) {
-                    if session?.isHyperfocus ?? (model.remindersEnabled && !model.reminderApps.isEmpty) {
-                        Image(systemName: "bell.fill").accessibilityLabel("Reminders on")
+                    if session?.isHyperfocus == true {
+                        Image(systemName: "moon.fill").accessibilityLabel("Hyperfocus")
                     }
                     Text(subtitle).lineLimit(1)
                 }.font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
@@ -70,18 +77,19 @@ struct FocusTimer: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .help(session == nil ? "Change duration or add a task" : "Change duration")
-        .accessibilityHint(session == nil ? "Edit focus duration and task" : "Edit total focus duration")
+        .help("Change duration or choose no time limit")
+        .accessibilityHint("Edit total focus duration")
         .popover(isPresented: $editing, arrowEdge: .top) {
-            TimerEditor(target: session == nil ? target : session?.target, task: session == nil ? $task : nil) { seconds in
-                if session == nil { setTarget(seconds) } else { model.setTripTarget(seconds) }
+            TimerEditor(target: session == nil ? target : session?.target, running: session != nil) { minutes in
+                if session == nil { model.departure.setDuration(minutes) }
+                else { model.setTripTarget(minutes.map { Double($0 * 60) }) }
                 editing = false
             }
         }
     }
 
     private var subtitle: String {
-        guard let session else { return task.isEmpty ? route.info.name : task }
+        guard let session else { return route.info.name }
         if session.runningSince == nil { return "Paused" }
         if model.reminderVisible { return session.task.isEmpty ? "Back to focus?" : "Return to " + session.task }
         if let target = session.target, session.elapsed(at: model.now) >= target { return "Overtime" }
@@ -134,7 +142,7 @@ struct FocusTimer: View {
     }
 }
 
-private struct FocusButton: ButtonStyle {
+struct FocusButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 15, weight: .semibold))
@@ -145,27 +153,25 @@ private struct FocusButton: ButtonStyle {
 }
 
 private struct TimerEditor: View {
-    let task: Binding<String>?
-    let save: (Double?) -> Void
+    let running: Bool
+    let save: (Int?) -> Void
     @State private var minutes: String
-    @State private var title: String
     @Environment(\.dismiss) private var dismiss
     private var value: Int? {
         guard let n = Int(minutes.trimmingCharacters(in: .whitespaces)), (1...1440).contains(n) else { return nil }
         return n
     }
 
-    init(target: Double?, task: Binding<String>?, save: @escaping (Double?) -> Void) {
-        self.task = task
+    init(target: Double?, running: Bool, save: @escaping (Int?) -> Void) {
+        self.running = running
         self.save = save
         _minutes = State(initialValue: String(Int((target ?? 1500) / 60)))
-        _title = State(initialValue: task?.wrappedValue ?? "")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(task == nil ? "Total duration" : "Focus duration").font(.headline)
+                Text(running ? "Total duration" : "Focus duration").font(.headline)
                 Spacer()
                 TextField("25", text: $minutes).frame(width: 60).accessibilityLabel("Minutes")
                 Text("min").foregroundStyle(.secondary)
@@ -182,22 +188,13 @@ private struct TimerEditor: View {
                 }
             }
             if value == nil { Text("Enter 1 to 1,440 minutes.").foregroundStyle(.secondary) }
-            if task != nil {
-                TextField("Add a task (optional)", text: $title)
-                    .accessibilityLabel("Task").textFieldStyle(.roundedBorder)
-            }
             HStack {
-                Button("No time limit") { apply(nil) }.buttonStyle(.link)
+                Button("No time limit") { save(nil) }.buttonStyle(.link)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Done") { if let value { apply(Double(value * 60)) } }
+                Button("Done") { if let value { save(value) } }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(value == nil)
             }
         }.padding(18).frame(width: 300)
-    }
-
-    private func apply(_ seconds: Double?) {
-        task?.wrappedValue = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        save(seconds)
     }
 }

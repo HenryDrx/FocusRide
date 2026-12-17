@@ -38,9 +38,6 @@ private struct TripDashboard: View {
     @State private var dailyRouteID = ""
     @State private var dailyDestinationID = ""
     @State private var follow = false
-    @State private var task = ""
-    @AppStorage("FocusRideTimed") private var timed = true
-    @AppStorage("FocusRideTripMinutes") private var minutes = "25"
     @State private var editing = false
     @State private var ambience = false
     @State private var browse = false
@@ -61,11 +58,10 @@ private struct TripDashboard: View {
         if session != nil || review != nil { return manualRoute }
         return selected ?? manualRoute
     }
-    private var target: Double? {
-        guard timed else { return nil }
-        guard let n = Int(minutes), (1...1440).contains(n) else { return 25 * 60 }
-        return Double(n * 60)
+    private var inCar: Bool {
+        !ambient && session == nil && review == nil && model.departure.step == .cockpit
     }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var pace: Double {
         guard route.info.mode == .endurance else { return 1 }
         let speed = UserDefaults.standard.double(forKey: "endurancePace")
@@ -79,15 +75,14 @@ private struct TripDashboard: View {
         } else {
             let start = session?.startPosition ?? review?.startPosition ?? model.journal.departure(on: route)
             let current = session?.position(on: route, at: model.now) ?? review?.endPosition ?? start
-            let duration = session.map(\.target) ?? review.map(\.target) ?? target
+            let duration = session.map(\.target) ?? review.map(\.target) ?? model.departure.target
             FocusRoad(route: route, start: start, position: current, target: duration, pace: session?.pace ?? pace,
                       follow: follow, explore: { explore = $0 })
         }
     }
 
-    var body: some View {
+    private var dashboard: some View {
         ZStack {
-            map.ignoresSafeArea()
             VStack(spacing: 12) {
                 toolbar
                 Spacer()
@@ -103,12 +98,8 @@ private struct TripDashboard: View {
                         .padding(17).frame(width: 640).atlasCard()
                         .shadow(color: .black.opacity(0.13), radius: 10, y: 3)
                 } else {
-                    FocusTimer(model: model, route: route, review: review, target: target, start: start,
-                               task: $task, editing: $editing) { seconds in
-                        timed = seconds != nil
-                        if let seconds { minutes = String(Int(seconds / 60)) }
-                        follow = false
-                    }
+                    FocusTimer(model: model, route: route, review: review, editing: $editing,
+                               chooseApps: { reminders = true })
                 }
             }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 42)
             VStack {
@@ -127,11 +118,27 @@ private struct TripDashboard: View {
                 }
             }.padding(.horizontal, 8).padding(.bottom, 23)
         }
+    }
+
+    var body: some View {
+        ZStack {
+            map.ignoresSafeArea()
+                .allowsHitTesting(!inCar).accessibilityHidden(inCar)
+            if inCar {
+                CockpitView(draft: model.departure, road: route.info.name, error: model.storageMessage,
+                            back: { model.departure.back() }, start: start)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            } else {
+                dashboard.transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.38), value: inCar)
         .preferredColorScheme(.light).tint(Ink.blue)
         .sheet(item: $explore) { ExploreStop(place: $0) }
         .sheet(isPresented: $book) { TripBook(model: model) }
         .sheet(isPresented: $reminders) {
-            ActivityAppPicker(selected: $model.reminderApps, ambient: false, reminders: $model.remindersEnabled)
+            ActivityAppPicker(selected: $model.reminderApps, ambient: false)
         }
         .sheet(isPresented: $browse) {
             RouteBrowser(model: model, current: route) { road, custom in
@@ -142,6 +149,7 @@ private struct TripDashboard: View {
             }
         }
         .onChange(of: model.showingAmbient) { _, _ in follow = false }
+        .onChange(of: model.departure.minutes) { _, _ in follow = false }
         .onChange(of: session?.id) { _, id in
             editing = false
             if id == nil { follow = false }
@@ -171,8 +179,12 @@ private struct TripDashboard: View {
                                 Button(stop.name) { explore = stop }
                             }
                         } else if session == nil {
-                            Button("Duration and task…") { editing = true }
-                            Button("App reminders…") { reminders = true }
+                            if model.departure.step == .duration {
+                                Button("Change duration…") { editing = true }
+                            } else {
+                                Button("Change duration…") { model.departure.back() }
+                            }
+                            Button("Hyperfocus apps…") { reminders = true }
                             Divider()
                             Button("Change road…") { browse = true }
                             Button("Free drive…", action: freeDrive)
@@ -207,10 +219,8 @@ private struct TripDashboard: View {
     }
 
     private func start() {
-        model.beginTrip(task: task, target: target, route: route, pace: pace,
-                        goal: model.journal.expedition?.lapGoals?[route.info.id], saved: saved)
+        model.ignite(on: route, pace: pace, saved: saved)
         if session != nil {
-            task = ""
             selected = nil
             saved = nil
         }
@@ -292,7 +302,7 @@ private struct TripBook: View {
                 }
             case .session(let entry):
                 if let route = model.journey(entry.routeID) {
-                    Kicker((entry.hyperfocus == true ? "Focus with reminders · " : "Focus · ") + entry.parked.formatted(date: .abbreviated, time: .shortened))
+                    Kicker((entry.hyperfocus == true ? "Hyperfocus · " : "Focus · ") + entry.parked.formatted(date: .abbreviated, time: .shortened))
                     Text(entry.task.isEmpty ? route.info.name : entry.task).font(serif(21))
                     Text(clockText(Int(entry.focusSeconds)) + " focused · " + (entry.target.map { "\(Int($0 / 60)) min target" } ?? "No time limit"))
                     Text(route.info.name + " · " + miles(route.totalMeters(at: entry.endPosition) - route.totalMeters(at: entry.startPosition))).font(.caption)
