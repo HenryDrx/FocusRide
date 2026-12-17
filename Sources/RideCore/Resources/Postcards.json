@@ -1,0 +1,77 @@
+{
+  "fountain": {
+    "file": "postcard-0",
+    "source": "https://commons.wikimedia.org/wiki/File:Buckingham_Fountain_Wikivoyage.jpg",
+    "credit": "H. Michael Miley from Schaumburg, USA · CC BY-SA 2.0"
+  },
+  "cadillac": {
+    "file": "postcard-1",
+    "source": "https://commons.wikimedia.org/wiki/File:Cadillac_Ranch.jpg",
+    "credit": "Richie Diesterheft from Chicago, IL, USA · CC BY 2.0"
+  },
+  "route66-Chain of Rocks": {
+    "file": "postcard-2",
+    "source": "https://commons.wikimedia.org/wiki/File:ChainOfRocksBridge_StLouisMO.jpg",
+    "credit": "David Hinkson, http://www.trailnet.org/ · Public domain"
+  },
+  "bridge": {
+    "file": "postcard-3",
+    "source": "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg",
+    "credit": "Frank Schulenburg · CC BY-SA 4.0"
+  },
+  "falls": {
+    "file": "postcard-4",
+    "source": "https://commons.wikimedia.org/wiki/File:Multnomah_Falls_on_2_August_2012.jpg",
+    "credit": "John Fowler from Placitas, NM, USA · CC BY 2.0"
+  },
+  "willis": {
+    "file": "postcard-5",
+    "source": "https://commons.wikimedia.org/wiki/File:Sears_Tower,_Wacker_Drive_and_Jackson_Boulevard,_Chicago,_IL_-_54189600901.jpg",
+    "credit": "w_lemay · CC BY-SA 2.0"
+  },
+  "arch": {
+    "file": "postcard-6",
+    "source": "https://commons.wikimedia.org/wiki/File:St_Louis_night_expblend_cropped.jpg",
+    "credit": "St_Louis_night_expblend.jpg: Daniel Schwen\nderivative work: ←fetchcomms · CC BY-SA 3.0"
+  },
+  "route66-Pontiac": {
+    "file": "postcard-7",
+    "source": "https://commons.wikimedia.org/wiki/File:Pontiac_City_Hall_and_Fire_Station14.JPG",
+    "credit": "IvoShandor · CC BY-SA 3.0"
+  },
+  "trans-Bâlea Lake": {
+    "file": "postcard-8",
+    "source": "https://commons.wikimedia.org/wiki/File:ROM_Cartisoara_Balea_Lac_17.jpg",
+    "credit": "-wuppertaler · CC BY-SA 4.0"
+  },
+  "ocean-Twelve Apostles": {
+    "file": "postcard-9",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Twelve_Apostles_2011.jpg",
+    "credit": "Michael J Fromholtz · CC BY-SA 4.0"
+  },
+  "ring-Vík": {
+    "file": "postcard-10",
+    "source": "https://commons.wikimedia.org/wiki/File:V%C3%ADk_%C3%AD_M%C3%BDrdal,_Iceland.jpg",
+    "credit": "Andrea Schaffer · CC BY 2.0"
+  },
+  "stelvio-Passo dello Stelvio": {
+    "file": "stelvio",
+    "source": "https://commons.wikimedia.org/wiki/File:Stelvio_Pass_Bolzano_side_1.jpg",
+    "credit": "kallerna · CC BY-SA 4.0"
+  },
+  "nord-Brünnchen": {
+    "file": "nord",
+    "source": "https://commons.wikimedia.org/wiki/File:Nordschleife_Br%C3%BCnnchen_201204061.JPG",
+    "credit": "BedaNo1 · CC BY-SA 3.0"
+  },
+  "lemans-Ford Chicane": {
+    "file": "lemans",
+    "source": "https://commons.wikimedia.org/wiki/File:Circuit_de_la_Sarthe_Ford_Chicanes.jpg",
+    "credit": "Mike Roberts from London, United Kingdom · CC BY-SA 2.0"
+  },
+  "ocean-Lorne": {
+    "file": "ocean",
+    "source": "https://commons.wikimedia.org/wiki/File:Great_Ocean_Road,_Lorne,_Australia_-_Feb_2012.jpg",
+    "credit": "Diliff · CC BY-SA 3.0"
+  }
+}

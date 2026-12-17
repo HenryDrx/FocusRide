@@ -1,0 +1,134 @@
+[
+  {
+    "id": "route66-v1",
+    "name": "Route 66",
+    "region": "Illinois, United States",
+    "description": "Follow the signed westbound Illinois alignment out of Chicago.",
+    "mode": "Expedition",
+    "resource": "route66",
+    "credit": "Dough4872 · CC BY-SA 4.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Adams_Street_WB_past_Michigan_Avenue_Chicago.jpeg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "pch-v1",
+    "name": "Pacific Coast Highway",
+    "region": "Central Coast, California",
+    "description": "Follow Highway 1 from Morro Bay to Ragged Point.",
+    "mode": "Expedition",
+    "resource": "pch",
+    "credit": "Diliff · CC BY-SA 3.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Central_Californian_Coastline,_Big_Sur_-_May_2013.jpg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "ring-v1",
+    "name": "Iceland Ring Road",
+    "region": "Iceland",
+    "description": "Circle the island through Vík, the Eastfjords and Akureyri.",
+    "mode": "Expedition",
+    "resource": "ring",
+    "credit": "Ab5602 at English Wikipedia · Public domain",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Iceland_route_1_between_vik_and_hofn.jpg",
+    "photoLicense": "https://commons.wikimedia.org/wiki/Commons:Licensing"
+  },
+  {
+    "id": "ocean-v1",
+    "name": "Great Ocean Road",
+    "region": "Victoria, Australia",
+    "description": "From Torquay past the Twelve Apostles to Allansford.",
+    "mode": "Expedition",
+    "resource": "ocean",
+    "credit": "Diliff · CC BY-SA 3.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Great_Ocean_Road,_Lorne,_Australia_-_Feb_2012.jpg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "g318-v1",
+    "name": "G318 Sichuan–Tibet Highway",
+    "region": "Western Sichuan, China",
+    "description": "Cross Zheduo Pass from Kangding to Xinduqiao.",
+    "mode": "Expedition",
+    "resource": "g318",
+    "credit": "ValdesDapena · CC BY-SA 4.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Construction_on_Highway_318.JPG",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "stelvio-v1",
+    "name": "Stelvio Pass",
+    "region": "South Tyrol and Lombardy, Italy",
+    "description": "Climb the eastern hairpins and descend toward Bormio.",
+    "mode": "Scenic Drive",
+    "resource": "stelvio",
+    "credit": "kallerna · CC BY-SA 4.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Stelvio_Pass_Bolzano_side_1.jpg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "hakone-v1",
+    "name": "Hakone Turnpike",
+    "region": "Kanagawa, Japan",
+    "description": "Climb from Odawara to the Taikanzan viewpoint.",
+    "mode": "Scenic Drive",
+    "resource": "hakone",
+    "credit": "PekePON · CC BY-SA 4.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Hakone_Turnpike_20140412-1.jpg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "trans-v1",
+    "name": "Transfăgărășan",
+    "region": "Făgăraș Mountains, Romania",
+    "description": "Follow DN7C through the Bâlea Lake crossing.",
+    "mode": "Scenic Drive",
+    "resource": "trans",
+    "credit": "Andrei Stroe · CC BY-SA 3.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:RO_B_Transfagarasan_view_towards_the_north_from_Balea_Lake_2.jpg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "nord-v1",
+    "name": "Nordschleife",
+    "region": "Nürburg, Germany",
+    "description": "The northern loop through the Eifel forest.",
+    "mode": "Endurance",
+    "resource": "nord",
+    "credit": "BedaNo1 · CC BY-SA 3.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Nordschleife_Br%C3%BCnnchen_201204061.JPG",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "spa-v1",
+    "name": "Spa-Francorchamps",
+    "region": "Ardennes, Belgium",
+    "description": "Follow the Grand Prix circuit through Eau Rouge.",
+    "mode": "Endurance",
+    "resource": "spa",
+    "credit": "Utilisateur:Bel Adone · Public domain",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Eau_Rouge01.jpg",
+    "photoLicense": "https://commons.wikimedia.org/wiki/Commons:Licensing"
+  },
+  {
+    "id": "monaco-v1",
+    "name": "Circuit de Monaco",
+    "region": "Monte Carlo, Monaco",
+    "description": "A street circuit around the harbour and Casino Square.",
+    "mode": "Endurance",
+    "resource": "monaco",
+    "credit": "Aimelaime at French Wikipedia · Public domain",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Epingle_Monaco.jpg",
+    "photoLicense": "https://commons.wikimedia.org/wiki/Commons:Licensing"
+  },
+  {
+    "id": "lemans-v1",
+    "name": "Le Mans 24 Hours",
+    "region": "Le Mans, France",
+    "description": "The full Circuit de la Sarthe with the Mulsanne Straight.",
+    "mode": "Endurance",
+    "resource": "lemans",
+    "credit": "Mike Roberts from London, United Kingdom · CC BY-SA 2.0",
+    "photoSource": "https://commons.wikimedia.org/wiki/File:Circuit_de_la_Sarthe_Ford_Chicanes.jpg",
+    "photoLicense": "https://creativecommons.org/licenses/by-sa/2.0"
+  }
+]

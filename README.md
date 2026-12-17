@@ -1,0 +1,76 @@
+# FocusRide
+
+FocusRide is a native macOS focus timer built around real roads and racing circuits.
+
+## Start focusing
+
+Press **Start focus** or Return. A new logbook opens on the Pacific Coast Highway with 25 minutes ready. FocusRide remembers your timer preference. Click the duration to pick a preset, type 1–1,440 minutes, add an optional task, or choose **No time limit**.
+
+On a touring road, the map previews how far the timer will take you from your parking spot. The flag shows the planned distance. Click the location arrow to follow your car, or use the map button to zoom back out. The timer card shows progress toward your focus target. Click the time to change the total duration during a session.
+
+Press Space to pause or resume. Running time includes sleep and time away. A paused session stays paused across restarts. The clock keeps counting overtime until you click **Finish**. Your time and distance go into the logbook. Click **Done** to return to the timer.
+
+The floating timer stays available when the main window closes. Hover for controls, click the task to reopen the map, or select **Menu bar only**. The waveform button opens sounds, car colors and weather for your virtual location. The book opens your sessions, journey map and postcards.
+
+## Options
+
+The **…** menu holds the optional controls.
+
+- **App reminders** lets you pick distracting apps. After 15 continuous seconds in a selected app, the floating timer and menu bar remind you of your task. Pausing stops reminders. Reminders apply to new focus sessions and leave all apps accessible.
+- **Change road** shows all the roads in one list. Select a road to preview it with the current duration and task. **Custom destination** lets you plan your own scenic drive. Each row’s menu includes **Drive there** to plan an approach from your last stop, a searched place or your current location. Use **Start focus** on the map to start. Parking on an approach saves the road offline.
+- **Free drive** opens destination search. **Set up Ambient** opens optional background tracking.
+
+Touring roads resume at the last stop. After completing one, the next road is ready automatically. Completing an approach brings up its destination road. Timed scenic drives start at the beginning and arrive at the focus target, even if you change it mid-drive. Circuits are only selected manually and remember partial laps between sessions.
+
+## Ambient tracking
+
+**Ambient** drives in real time while you use your Mac. Choose a route and a destination, then choose **Start live drive**. On an existing Dayflow drive, choose **Continue live** to keep its saved time and location. Until then the saved drive stays still. Ambient measures active Mac time. It cannot tell which subject you are studying or distinguish two tabs in one browser.
+
+FocusRide checks system idle time every second while the drive is running. It pauses after five minutes without input, while your Mac sleeps, in apps you choose under **Exclude apps**, and during manual rides including their pauses. You can also pause and resume from the map or menu bar. Only your selected exclusions are saved locally. FocusRide does not log keystrokes, window contents or a history of app use.
+
+Keep FocusRide running, even if you close the map. The timer skips gaps during sleep or while the app is closed. It saves every 15 seconds while moving and when you pause, park or quit normally. Your Ambient destination closes at 4 AM local time. Arriving parks the car while the clock keeps recording active time. Each new destination starts from that route’s previous Ambient stop. Manual parking spots are independent.
+
+**Import earlier work from Dayflow once** is optional. It credits already-classified time for your selected categories before live timing begins, excluding overlaps, manual rides and previously reserved time. A later Dayflow update cannot move the car or change the timer. You can use Ambient without Dayflow.
+
+## Offline library
+
+Route 66 follows the signed westbound Illinois alignment. The Pacific Coast Highway edition covers Morro Bay to Ragged Point, and G318 covers Kangding to Xinduqiao. The Iceland Ring Road and Great Ocean Road complete the five new expeditions. The original American circuit is also available. Stelvio, Hakone and Transfăgărășan are scenic routes. Nordschleife, Spa-Francorchamps, Monaco and Le Mans are endurance circuits. Circuit speeds are simulated.
+
+## Free drives
+
+1. Open the timer’s **…** menu and choose **Free drive**. New free drives initially depart from Evanston. Drag to explore or use the layers button for satellite imagery.
+2. Use the search bar at the top of the map (⌘F) to choose a destination. Type a place, address or coordinates. You can also paste a full Apple Maps or Google Maps place URL. City guides offer three landmark picks. Type DC for the U.S. Capitol, Washington Monument and White House. Built-in guides cover Washington, the Chicago area, New York City, San Francisco and London. Other departures use nearby Apple Maps attractions where available. Use **By drive time** or **Your places** for duration-matched routes and saved stops. Click the departure in the bottom panel to change your starting point.
+3. Select **Start drive**. The road pass defaults to Fixed and uses the route estimate down to the second. Select Live conditions for periodic traffic updates and weather at your virtual car. Both modes show the remaining time, distance and arrival time in your Mac’s time zone. The car follows the road and arrives when the focus timer ends. The drive menu offers camera following and a minimal timer. Pause or resume in the window or menu bar. A running timer includes time spent asleep or away. A paused timer stays paused.
+4. During a drive, selecting a destination in search queues it for your next trip. At arrival, **Explore** opens Look Around where available. **Next drive** departs from the saved arrival point. The book icon opens the logbook.
+
+## Road passes and live conditions
+
+Every arrival adds a stamped road pass to your logbook. Choose **Revisit stop** to explore a previous destination. Older entries display using their original times and distances.
+
+Live mode requests Apple Maps traffic ETA and Open-Meteo current weather at the virtual car when driving, at most once per five minutes during uninterrupted travel. Traffic adjustments are limited to 10% of the departure estimate or three minutes, whichever is smaller. Weather gives context to the drive. Losing connectivity preserves the latest ride deadline. The weather integration uses [Open-Meteo’s personal, noncommercial endpoint](https://open-meteo.com/en/terms).
+
+## Personal places
+
+Star a result to save it on this Mac. **Saved** shows your bookmarks. **Previously visited** uses completed FocusRide trips. To bring in another map’s places, use **Import saved places** and choose a GeoJSON FeatureCollection with Point coordinates. Google’s coordinate-bearing Saved Places.json format is supported. Short redirect links can be opened in their original maps app and copied as full place URLs.
+
+## Routes and storage
+
+Four Chicago-area stops come with twelve directional road routes you can drive offline. Basemap tiles, online place search, custom driving routes, satellite and street imagery depend on connectivity. Suggested routes are ranked by the difference between estimated driving time and the target in **By drive time**.
+
+The journal is stored locally at \`~/Library/Application Support/FocusRide/journal.json\`. FocusRide saves starts, pauses, resumes, bookmarks and arrivals atomically. In free drive mode, ending early discards the unfinished drive. Road trip sessions save their progress whenever you park.
+
+## Build and test
+
+Open **Package.swift** in Xcode to edit the Swift package. Run these commands from the project directory.
+
+```sh
+./scripts/build.sh
+./scripts/test.sh
+open dist/FocusRide.app
+```
+
+The build produces a locally signed app for the build Mac’s architecture. Deployment target is macOS 14 or later. The project uses SwiftUI, MapKit, and Foundation with no external package dependencies. The test script uses a Swift 6 toolchain with Swift Testing.
+
+## Map data
+
+Bundled route geometry and driving estimates in the road atlas resources (except the Spa and Monaco layouts) are derived from © OpenStreetMap contributors and made available under the Open Database License. The signed Illinois route uses OSM relation 3734410. Nordschleife and Le Mans use OSM relations 38566 and 2126739. Spa and Monaco use Tomislav Bacinger’s MIT-licensed f1-circuits data with the included CircuitDataLicense.txt. Each cover and discovery photograph links to its Wikimedia Commons source and credit. The ambient loops are original synthesized audio. Live Apple Maps results are requested on device. [OpenStreetMap attribution and license](https://www.openstreetmap.org/copyright) · [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) · [OSRM](https://project-osrm.org/)
