@@ -24,7 +24,6 @@ import MapKit
     private var conditionJob: Task<Void, Never>?
     private var nextUpdate = Date.distantPast
     private var conditionSession: UUID?
-    @Published var minimal = false
     @Published var logbook = false
     let atmosphere = DriveAtmosphere()
     @Published private(set) var localWeather = ""
@@ -267,7 +266,7 @@ import MapKit
 
     func start() {
         guard let road, !routing, road.origin.id == origin.id, road.destination.id == destination?.id else { return }
-        now = Date(); minimal = false; logbook = false; conditions = ""; trafficStatus = ""
+        now = Date(); logbook = false; conditions = ""; trafficStatus = ""
         commit { $0.start(road, mode: timing, at: now) }
     }
     func pauseResume() {

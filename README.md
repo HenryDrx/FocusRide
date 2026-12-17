@@ -10,7 +10,9 @@ FocusRide is a native macOS focus timer built around real roads and racing circu
 
 The orange car moves toward the flag as your focus time passes. In overtime it stays at the flag. Without a time limit, the car shows your position along the road or current lap. Click the time to change the total duration during a session.
 
-Click the road name to preview the map before you start or open the live map while focusing. Click the location arrow to follow your car, or use the map button to zoom back out. **Back to timer** returns to the quiet screen.
+Click the road name to preview the map or open it while focusing. The whole route stays visible, with the planned session in orange. For a short drive on a long route such as the American circuit, a close-up shows the same stretch in detail. On racing circuits, a full lap colors the whole track and a brighter line shows any extra distance. Untimed drives have no predicted finish. The finish map uses the distance you actually drove.
+
+Click the location arrow to follow your car or the map button to zoom back out. **Back to timer** returns to the quiet screen.
 
 Press Space to pause or resume. Running time includes sleep and time away. A paused session stays paused across restarts. The clock keeps counting overtime until you click **Finish**. Your time and distance go into the logbook. Click **Done** to return to the timer.
 
@@ -24,7 +26,7 @@ The **…** menu holds the optional controls.
 
 - **Hyperfocus apps** lets you pick distracting apps. After 15 continuous seconds in a selected app during Hyperfocus, the floating timer and menu bar remind you of your task. Pausing stops reminders. All apps remain accessible.
 - **Change road** shows all the roads in one list. Select a road to preview it with the current duration and task. **Custom destination** lets you plan your own scenic drive. Each row’s menu includes **Drive there** to plan an approach from your last stop, a searched place or your current location. Parking on an approach saves the road offline.
-- **Free drive** opens destination search. **Set up Ambient** opens optional background tracking.
+- **Free drive** opens the destination planner. **Back to focus** returns to your draft. **Set up Ambient** opens optional background tracking.
 
 Touring roads resume at the last stop. After completing one, the next road is ready automatically. Completing an approach brings up its destination road. Timed scenic drives start at the beginning and arrive at the focus target, even if you change it mid-drive. Circuits are only selected manually and remember partial laps between sessions.
 
@@ -45,9 +47,9 @@ Route 66 follows the signed westbound Illinois alignment. The Pacific Coast High
 ## Free drives
 
 1. Open the timer’s **…** menu and choose **Free drive**. New free drives initially depart from Evanston. Drag to explore or use the layers button for satellite imagery.
-2. Use the search bar at the top of the map (⌘F) to choose a destination. Type a place, address or coordinates. You can also paste a full Apple Maps or Google Maps place URL. City guides offer three landmark picks. Type DC for the U.S. Capitol, Washington Monument and White House. Built-in guides cover Washington, the Chicago area, New York City, San Francisco and London. Other departures use nearby Apple Maps attractions where available. Use **By drive time** or **Your places** for duration-matched routes and saved stops. Click the departure in the bottom panel to change your starting point.
-3. Select **Start drive**. The road pass defaults to Fixed and uses the route estimate down to the second. Select Live conditions for periodic traffic updates and weather at your virtual car. Both modes show the remaining time, distance and arrival time in your Mac’s time zone. The car follows the road and arrives when the focus timer ends. The drive menu offers camera following and a minimal timer. Pause or resume in the window or menu bar. A running timer includes time spent asleep or away. A paused timer stays paused.
-4. During a drive, selecting a destination in search queues it for your next trip. At arrival, **Explore** opens Look Around where available. **Next drive** departs from the saved arrival point. The book icon opens the logbook.
+2. Click **To** or press ⌘F to choose a destination. Type a place, address or coordinates. You can also paste a full Apple Maps or Google Maps place URL. City guides offer three landmark picks. Type DC for the U.S. Capitol, Washington Monument and White House. Built-in guides cover Washington, the Chicago area, New York City, San Francisco and London. Other departures use nearby Apple Maps attractions where available. Use **By drive time** or **Your places** for duration-matched routes and saved stops. Click **From** to change your starting point.
+3. Select **Start drive**. The drive defaults to Fixed and uses the route estimate down to the second. Select Live conditions for periodic traffic updates and weather at your virtual car. Both modes show the remaining time, distance and arrival time in your Mac’s time zone. The car follows the road and arrives when the focus timer ends. Click **Free drive** on the quiet timer to see the map, then use the location arrow to follow your car. **Back to timer** returns to the countdown. Pause or resume in the window or menu bar. A running timer includes time spent asleep or away. A paused timer stays paused.
+4. During a drive, select **Add next stop** on the map to queue a destination. At arrival, **Explore** opens Look Around where available. **Next drive** departs from the saved arrival point. The book icon opens the logbook.
 
 ## Road passes and live conditions
 

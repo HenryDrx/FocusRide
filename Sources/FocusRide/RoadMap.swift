@@ -83,29 +83,55 @@ private final class CarMarker: MKAnnotationView {
 }
 
 private final class FocusMarker: MKAnnotationView {
-    init(pin: Pin, distance: Double) {
+    init(pin: Pin, distance: Double, laps: Int, compact: Bool) {
         super.init(annotation: pin, reuseIdentifier: nil)
         setAccessibilityLabel(pin.place.name)
-        if pin.kind == .arrival {
+        if pin.kind == .car {
+            // The close-up has the car. Locate the same spot on the wide map.
+            let locator = NSHostingView(rootView:
+                Circle().fill(DriveInk.sun).strokeBorder(DriveInk.night, lineWidth: 2)
+                    .frame(width: 15, height: 15)
+                    .frame(width: 34, height: 34).background(DriveInk.sun.opacity(0.32), in: Circle())
+                    .overlay(Circle().strokeBorder(DriveInk.sun, lineWidth: 1.5))
+            )
+            frame.size = locator.fittingSize
+            locator.frame = bounds
+            addSubview(locator)
+            displayPriority = .required
+            zPriority = .max
+            setAccessibilityLabel("Current session location")
+        } else if pin.kind == .arrival && compact {
+            let flag = NSHostingView(rootView: Image(systemName: "flag.checkered")
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(DriveInk.night)
+                .frame(width: 28, height: 28).background(DriveInk.sun, in: Circle()))
+            frame.size = flag.fittingSize
+            flag.frame = bounds
+            addSubview(flag)
+            displayPriority = .required
+        } else if pin.kind == .arrival {
+            let count = laps == 1 ? "1 lap" : "\(laps) laps"
+            let caption = laps == 0 ? miles(distance) : (distance > 0.01 ? count + " + " + miles(distance) : count)
             let badge = NSHostingView(rootView:
-                Label(miles(distance), systemImage: "flag.fill")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .fixedSize()
-                    .foregroundStyle(DriveInk.night).padding(.horizontal, 12).frame(height: 30)
-                    .background(DriveInk.sun, in: Capsule())
-                    .shadow(color: .black.opacity(0.15), radius: 3, y: 2).padding(6)
+                VStack(spacing: 0) {
+                    Label(caption, systemImage: "flag.checkered")
+                        .font(.system(size: 13, weight: .semibold)).fixedSize()
+                        .foregroundStyle(DriveInk.night).padding(.horizontal, 11).frame(height: 29)
+                        .background(DriveInk.sun, in: Capsule())
+                    Rectangle().fill(DriveInk.sun).frame(width: 2, height: 20)
+                    Circle().fill(DriveInk.sun).frame(width: 9, height: 9)
+                }.shadow(color: .black.opacity(0.35), radius: 3, y: 2).padding(4)
             )
             frame.size = badge.fittingSize
             badge.frame = bounds
-            centerOffset = CGPoint(x: 0, y: -37)
+            centerOffset = CGPoint(x: 0, y: -24.5)
             addSubview(badge)
             displayPriority = .required
-            setAccessibilityLabel(pin.place.name + ", " + miles(distance))
+            setAccessibilityLabel(pin.place.name + ", " + caption)
             canShowCallout = true
         } else {
             let dot = NSHostingView(rootView:
-                Circle().fill(DriveInk.night).strokeBorder(DriveInk.sun, lineWidth: 3)
-                    .frame(width: 12, height: 12).padding(7)
+                Circle().fill(DriveInk.night).strokeBorder(pin.kind == .departure ? DriveInk.sun : DriveInk.secondary, lineWidth: 2)
+                    .frame(width: 10, height: 10).padding(8)
             )
             frame.size = dot.fittingSize
             dot.frame = bounds
@@ -144,16 +170,20 @@ struct RoadMap: NSViewRepresentable {
     var selectPlace: ((Place) -> Void)? = nil
     var focus = false
     var reviewID: UUID?
+    var sessionPath: SessionPath?
+    var darkMap = false
+    var hasDetail = false
+    var isDetail = false
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> MKMapView {
         let map = FittedMap(frame: NSRect(x: 0, y: 0, width: 900, height: 620))
-        if focus { map.appearance = NSAppearance(named: .darkAqua) }
+        if focus || darkMap { map.appearance = NSAppearance(named: .darkAqua) }
         let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         configuration.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = configuration
         map.isPitchEnabled = false; map.isRotateEnabled = false
-        map.showsZoomControls = !focus; map.showsCompass = false; map.delegate = context.coordinator
+        map.showsZoomControls = !focus && !darkMap; map.showsCompass = false; map.delegate = context.coordinator
         let coordinator = context.coordinator
         map.viewportReady = { [weak map, weak coordinator] in
             if let map { coordinator?.frameVisibleRoute(map) }
@@ -163,8 +193,10 @@ struct RoadMap: NSViewRepresentable {
     func updateNSView(_ map: MKMapView, context: Context) {
         let coordinator = context.coordinator
         coordinator.focus = focus
+        coordinator.darkMap = focus || darkMap
         coordinator.paint = paint
         coordinator.insets = fitInsets
+        coordinator.isDetail = isDetail
         coordinator.selectPlace = selectPlace
         if coordinator.satellite != satellite {
             coordinator.satellite = satellite
@@ -175,12 +207,15 @@ struct RoadMap: NSViewRepresentable {
                 map.preferredConfiguration = configuration
             }
         }
-        coordinator.update(map, origin: origin, road: road, progress: progress, follow: follow, reviewID: reviewID)
+        coordinator.update(map, origin: origin, road: road, progress: progress, follow: follow, reviewID: reviewID, path: sessionPath, hasDetail: hasDetail)
         coordinator.showGuide(guide, on: map)
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var focus = false
+        var darkMap = false
+        var isDetail = false
+        private var showingDetail = false
         var paint = Paint.blue
         var insets = NSEdgeInsets()
         var selectPlace: ((Place) -> Void)?
@@ -188,6 +223,11 @@ struct RoadMap: NSViewRepresentable {
         private var currentOrigin: Place?
         private var guideIDs: [String] = []
         private var distance: Double = 0
+        private var fullLaps = 0
+        private var extraMeters = 0.0
+        private var overview: MKPolyline?
+        private var hasRemainder = false
+        private var pathStart: String?
         private var mapID: String?
         private var routeBounds: MKMapRect?
         private var track: RoadTrack?
@@ -196,13 +236,21 @@ struct RoadMap: NSViewRepresentable {
         private var lastCamera = Date.distantPast
         private var heading: Double = 0
 
-        func update(_ map: MKMapView, origin: Place, road: Road?, progress: Double?, follow: Bool, reviewID: UUID?) {
+        func update(_ map: MKMapView, origin: Place, road: Road?, progress: Double?, follow: Bool, reviewID: UUID?, path: SessionPath?, hasDetail: Bool) {
             // Even an exact-target finish must remove the planned flag.
             let id = reviewID?.uuidString ?? road?.id ?? origin.id
-            let changed = mapID != id
-            if changed {
+            let changed = mapID != id || showingDetail != hasDetail
+            showingDetail = hasDetail
+            let meters = path?.meters ?? road?.meters ?? 0
+            if changed || distance != meters || pathStart != path?.start.id {
                 mapID = id
-                distance = road?.meters ?? 0
+                distance = meters
+                pathStart = path?.start.id
+                fullLaps = path?.fullLaps ?? 0
+                extraMeters = max(0, meters - Double(fullLaps) * (road?.meters ?? 0))
+                hasRemainder = path?.highlight.isEmpty == false
+                overview = nil
+                guideIDs = []
                 map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations)
                 routeBounds = nil; car = nil; track = nil
                 if !focus { map.addAnnotation(Pin(.departure, origin)) }
@@ -210,10 +258,22 @@ struct RoadMap: NSViewRepresentable {
                     let coords = road.points.map(\.coordinate)
                     let polyline = MKPolyline(coordinates: coords, count: coords.count)
                     routeBounds = polyline.boundingMapRect; track = RoadTrack(road)
+                    if path != nil { overview = polyline }
                     map.addOverlay(polyline)
-                    if reviewID == nil { map.addAnnotation(Pin(.arrival, road.destination)) }
+                    if let path {
+                        if path.highlight.count >= 2 {
+                            let points = path.highlight.map(\.coordinate)
+                            map.addOverlay(MKPolyline(coordinates: points, count: points.count))
+                        }
+                        if !hasDetail { map.addAnnotation(Pin(.departure, path.start)) }
+                        if let goal = path.goal, reviewID == nil && !hasDetail {
+                            map.addAnnotation(Pin(.arrival, goal))
+                        }
+                    } else if reviewID == nil {
+                        map.addAnnotation(Pin(.arrival, road.destination))
+                    }
                 }
-                if reviewID != nil {
+                if reviewID != nil && path == nil {
                     // Give short drives and a stationary car some surrounding map.
                     let parked = (road?.destination ?? origin).point.coordinate
                     let center = MKMapPoint(parked)
@@ -223,7 +283,6 @@ struct RoadMap: NSViewRepresentable {
                 }
             }
             currentOrigin = origin
-            if changed { guideIDs = [] }
             let wasFollowing = lastFollow
             lastFollow = follow
             if changed || (wasFollowing && !follow) { frameVisibleRoute(map) }
@@ -245,7 +304,7 @@ struct RoadMap: NSViewRepresentable {
                 }
                 if follow && (!wasFollowing || changed || Date().timeIntervalSince(lastCamera) >= 3) {
                     let center = sample.point.coordinate
-                    if focus {
+                    if darkMap {
                         frameCar(map, at: center, resetZoom: !wasFollowing || changed)
                     } else if !wasFollowing || changed {
                         map.setRegion(.init(center: center, latitudinalMeters: 2_000, longitudinalMeters: 2_000), animated: false)
@@ -270,7 +329,7 @@ struct RoadMap: NSViewRepresentable {
         }
         func frameVisibleRoute(_ map: MKMapView) {
             guard map.window != nil, map.bounds.height > 100 else { return }
-            if lastFollow, let car, focus {
+            if lastFollow, let car, darkMap {
                 frameCar(map, at: car.coordinate, resetZoom: true)
             } else if lastFollow, let car {
                 map.setRegion(.init(center: car.coordinate, latitudinalMeters: 2400, longitudinalMeters: 2400), animated: false)
@@ -304,16 +363,27 @@ struct RoadMap: NSViewRepresentable {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let renderer = MKPolylineRenderer(polyline: line)
-            renderer.strokeColor = focus ? DriveInk.route : routeInk
-            renderer.lineWidth = focus ? 4 : 5; renderer.lineJoin = .round; renderer.lineCap = .round
+            if line === overview {
+                // A completed lap covers the whole circuit. Keep its color
+                // distinct from the brighter partial lap that follows it.
+                renderer.strokeColor = fullLaps == 0
+                    ? NSColor(srgbRed: 0.58, green: 0.68, blue: 0.78, alpha: 0.78)
+                    : DriveInk.route.withAlphaComponent(hasRemainder ? 0.58 : 1)
+                renderer.lineWidth = fullLaps == 0 ? 3 : 4
+            } else {
+                renderer.strokeColor = darkMap ? DriveInk.route : routeInk
+                renderer.lineWidth = overview == nil ? (darkMap ? 4 : 5) : 6
+            }
+            renderer.lineJoin = .round
+            renderer.lineCap = .round
             return renderer
         }
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let pin = annotation as? Pin else { return nil }
-            if pin.kind == .car {
+            if pin.kind == .car && !showingDetail {
                 return CarMarker(pin: pin, heading: heading, paint: paint)
             }
-            if focus { return FocusMarker(pin: pin, distance: distance) }
+            if focus { return FocusMarker(pin: pin, distance: extraMeters, laps: fullLaps, compact: isDetail) }
             let view = MKMarkerAnnotationView(annotation: pin, reuseIdentifier: nil)
             if pin.kind == .suggestion {
                 view.markerTintColor = .systemGray

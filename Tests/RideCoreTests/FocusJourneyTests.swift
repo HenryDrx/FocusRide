@@ -169,3 +169,85 @@ private func verifyDrivenStretch(_ entry: TripEntry, on route: USRoadTrip) throw
         log.leaveTripReview()
     }
 }
+
+@Test func circuitSessionStartsAtSavedPointAndWrapsWithoutACutAcrossTheTrack() throws {
+    for route in try JourneyCatalog.load() where route.info.mode == .endurance {
+        let lap = route.road.drivingSeconds
+        var journal = Journal()
+        journal.beginTrip(task: "", target: nil, on: route, at: startTime)
+        journal.parkTrip(on: route, at: startTime.addingTimeInterval(lap * 0.9))
+        journal.leaveTripReview()
+        let start = journal.departure(on: route)
+        let target = lap * 0.1
+        let end = try #require(route.plannedEnd(from: start, target: target, pace: 2))
+        let path = route.sessionPath(from: start, through: end)
+        #expect(path.fullLaps == 0)
+        #expect(path.highlight.first == route.parkingSpot(at: start).point)
+        #expect(path.highlight.contains(route.road.origin.point))
+        #expect(path.highlight.last == route.parkingSpot(at: end).point)
+        #expect(path.goal?.point == path.highlight.last)
+        #expect(path.meters == route.totalMeters(at: end) - route.totalMeters(at: start))
+        journal.beginTrip(task: "", target: target, on: route, at: startTime, pace: 2)
+        let session = try #require(journal.expedition?.session)
+        let actual = session.position(on: route, at: startTime.addingTimeInterval(target))
+        #expect(abs(actual - end) < 0.00001)
+    }
+}
+
+@Test func multipleLapsKeepOnlyTheFinalExtraSectionAndTheCorrectGoal() throws {
+    for route in try JourneyCatalog.load() where route.info.mode == .endurance {
+        let lap = route.road.drivingSeconds
+        let start = lap * 0.75
+        for count in [1, 2, 120] {
+            let end = start + Double(count) * lap
+            let exact = route.sessionPath(from: start, through: end)
+            #expect(exact.fullLaps == count)
+            #expect(exact.highlight.isEmpty)
+            #expect(abs(exact.meters - Double(count) * route.road.meters) < 0.001)
+            let extra = route.sessionPath(from: start, through: end + lap / 2)
+            #expect(extra.fullLaps == count)
+            #expect(extra.highlight.count <= route.road.points.count + 4)
+            let first = try #require(extra.highlight.first)
+            #expect(first.distance(to: extra.start.point) < 0.01)
+            #expect(extra.highlight.last == extra.goal?.point)
+        }
+    }
+}
+
+@Test func overviewTracksTargetEditsUntimedDrivesAndEarlyParking() throws {
+    for route in try JourneyCatalog.load() {
+        let start = 0.0
+        let open = route.sessionPath(from: start, through: route.plannedEnd(from: start, target: nil, pace: 1))
+        #expect(open.highlight.isEmpty && open.goal == nil && open.fullLaps == 0)
+        for duration in [60.0, 1500, 86400] {
+            let end = try #require(route.plannedEnd(from: start, target: duration, pace: 1))
+            let preview = route.sessionPath(from: start, through: end)
+            #expect(preview.goal?.point == route.parkingSpot(at: end).point)
+            #expect(preview.meters == route.totalMeters(at: end))
+            if route.info.mode != .endurance {
+                #expect(preview.highlight.first == route.road.points.first)
+                #expect(preview.highlight.last == preview.goal?.point)
+            }
+        }
+        let parked = route.sessionPath(from: start, through: 15)
+        #expect(parked.highlight.last == route.parkingSpot(at: 15).point)
+        #expect(route.sessionPath(from: start, through: start).highlight.isEmpty)
+    }
+}
+
+@Test func americanCircuitCloseUpMatchesTheOverviewFromASavedStop() throws {
+    let route = try USRoadTrip()
+    let start = route.stops[2].seconds + 27
+    for seconds in [600.0, 1500, 3600] {
+        let end = try #require(route.plannedEnd(from: start, target: seconds, pace: 1))
+        let path = route.sessionPath(from: start, through: end)
+        let detail = try #require(path.closeUp)
+        #expect(detail.points == path.highlight)
+        #expect(detail.points.first == route.parkingSpot(at: start).point)
+        #expect(detail.points.last == route.parkingSpot(at: end).point)
+        #expect(detail.meters == path.meters)
+        #expect(detail.drivingSeconds == seconds)
+        #expect(path.fullLaps == 0)
+        #expect(detail.points.count < route.road.points.count)
+    }
+}

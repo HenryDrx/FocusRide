@@ -44,7 +44,7 @@ struct DestinationSearch: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Ink.blue)
+                Image(systemName: "magnifyingglass").foregroundStyle(DriveInk.sun)
                 TextField(endpoint == .from ? "Search departure…" : "Where do you want to go?", text: $query)
                     .textFieldStyle(.plain).font(.system(size: 15, weight: .medium))
                     .focused($typing).onSubmit { expanded = true; refresh += 1 }
@@ -55,7 +55,7 @@ struct DestinationSearch: View {
                 } else {
                     Text("⌘F").font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
-            }.padding(.horizontal, 15).frame(height: 45).glassPanel(15)
+            }.padding(.horizontal, 15).frame(height: 45).driveGlass(radius: 15)
                 .contentShape(Rectangle()).onTapGesture { expanded = true; typing = true }
             if expanded {
                 VStack(alignment: .leading, spacing: 9) {
@@ -112,9 +112,10 @@ struct DestinationSearch: View {
                             .buttonStyle(.borderless).font(.caption)
                     }
                     if let importMessage { note(importMessage) }
-                }.padding(12).glassPanel(15)
+                }.padding(12).driveGlass(radius: 15)
             }
         }.frame(width: width)
+            .onAppear { typing = expanded }
             .onChange(of: typing) { _, focused in if focused { expanded = true } }
             .onChange(of: expanded) { _, open in
                 if open { typing = true } else { typing = false; savedOnly = false; byTime = false; importMessage = nil; online = []; message = nil }

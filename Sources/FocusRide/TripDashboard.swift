@@ -9,7 +9,6 @@ func tripClock(_ session: TripSession, at date: Date) -> String {
 
 struct FocusRideHome: View {
     @ObservedObject var model: RideModel
-    @State private var freeDrive = false
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -20,11 +19,10 @@ struct FocusRideHome: View {
     }
 
     @ViewBuilder private var dashboard: some View {
-        if let route = model.tripRoute, model.journal.active == nil, !model.journal.showingArrival,
-           !freeDrive || model.journal.expedition?.session != nil {
-            TripDashboard(model: model, manualRoute: route, freeDrive: { freeDrive = true })
+        if let route = model.tripRoute {
+            TripDashboard(model: model, manualRoute: route)
         } else {
-            Dashboard(model: model, returnToTrip: model.tripRoute == nil ? nil : { freeDrive = false })
+            Dashboard(model: model)
         }
     }
 }
@@ -32,7 +30,7 @@ struct FocusRideHome: View {
 private struct TripDashboard: View {
     @ObservedObject var model: RideModel
     let manualRoute: USRoadTrip
-    let freeDrive: () -> Void
+    @State private var freeDrive = false
     @State private var selected: USRoadTrip?
     @State private var saved: SavedJourney?
     @State private var dailyRouteID = ""
@@ -84,28 +82,15 @@ private struct TripDashboard: View {
             let duration = session.map(\.target) ?? model.departure.target
             FocusRoad(route: route, start: start, position: current, target: duration, pace: session?.pace ?? pace,
                       review: review, follow: follow, insets: layout.mapInsets, explore: { explore = $0 })
-                .environment(\.colorScheme, .dark)
-                .overlay(alignment: .leading) {
-                    LinearGradient(stops: [.init(color: DriveInk.night, location: 0),
-                                           .init(color: DriveInk.night.opacity(0.91), location: 0.51),
-                                           .init(color: DriveInk.night.opacity(0.66), location: 0.68),
-                                           .init(color: .clear, location: 1)],
-                                   startPoint: .leading, endPoint: .trailing)
-                        .frame(width: layout.shadeWidth)
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.90),
-                                                     .init(color: .clear, location: 0.97)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .allowsHitTesting(false)
-                }
+                .driveMapStyle(layout)
         } else {
             Overlook()
         }
     }
 
     private var projectedDistance: Double? {
-        guard let target = model.departure.target else { return nil }
         let start = model.journal.departure(on: route)
-        let end = route.info.mode == .scenic ? route.road.drivingSeconds : start + target * pace
+        guard let end = route.plannedEnd(from: start, target: model.departure.target, pace: pace) else { return nil }
         return route.totalMeters(at: end) - route.totalMeters(at: start)
     }
 
@@ -116,13 +101,19 @@ private struct TripDashboard: View {
                 follow = false
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: preview ? "car.side.fill" : "map")
-                        .font(.system(size: 17, weight: .medium))
-                    Text(preview ? "Back to car" : route.info.name).lineLimit(1)
-                    if let distance = projectedDistance, !preview {
-                        Text(miles(distance)).monospacedDigit().foregroundStyle(DriveInk.secondary)
+                    if preview {
+                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold))
+                        Text("Back to car")
+                        Text("·").foregroundStyle(DriveInk.secondary)
+                        Text(route.info.name).lineLimit(1).foregroundStyle(DriveInk.secondary)
+                    } else {
+                        Image(systemName: "map").font(.system(size: 17, weight: .medium))
+                        Text(route.info.name).lineLimit(1)
+                        if let distance = projectedDistance {
+                            Text(miles(distance)).monospacedDigit().foregroundStyle(DriveInk.secondary)
+                        }
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
                     }
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
                 }.frame(height: 40).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -194,12 +185,21 @@ private struct TripDashboard: View {
     }
 
     var body: some View {
+        if model.journal.active != nil || model.journal.showingArrival || (freeDrive && session == nil && !ambient) {
+            Dashboard(model: model, returnToTrip: { freeDrive = false })
+                .onAppear { freeDrive = true }
+        } else {
+            focusDashboard
+        }
+    }
+
+    private var focusDashboard: some View {
         GeometryReader { geometry in
             let layout = DriveLayout(size: geometry.size)
             ZStack {
                 DriveInk.night
                 if showingTimer {
-                    CockpitView(model: model, route: route, editing: $editing,
+                    CockpitView(model: model, route: route,
                                 start: start, showMap: { liveMap = true })
                         .transition(.opacity)
                 } else {
@@ -273,7 +273,7 @@ private struct TripDashboard: View {
                             Button("Hyperfocus apps…") { reminders = true }
                             Divider()
                             Button("Change road…") { browse = true }
-                            Button("Free drive…", action: freeDrive)
+                            Button("Free drive…") { freeDrive = true }
                             Button(model.journal.currentDaily == nil ? "Set up Ambient…" : "View Ambient drive") {
                                 model.showingAmbient = true
                             }

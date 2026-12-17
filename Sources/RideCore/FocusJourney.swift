@@ -36,18 +36,57 @@ extension Journal {
     }
 }
 
+/// A route stays visible behind the planned drive. Whole laps share a single
+/// line, so only the extra distance beyond those laps needs separate geometry.
+public struct SessionPath {
+    public let start: Place
+    public let goal: Place?
+    public let meters: Double
+    public let fullLaps: Int
+    public let highlight: [GeoPoint]
+    public let closeUp: Road?
+}
+
 extension USRoadTrip {
-    /// The map fits the part of the road covered by a single countdown. Keep
-    /// the journal in the original route's coordinates, even after a timer edit.
     public func focusStretch(from start: Double, target: Double?, pace: Double) -> Road? {
-        guard info.mode == .expedition, let target else { return nil }
-        let end = min(road.drivingSeconds, start + target * pace)
-        guard end > start, let points = trails(from: start, through: end).first else { return nil }
-        var from = parkingSpot(at: start)
-        var to = parkingSpot(at: end)
-        if !stops.contains(where: { $0.seconds == start }) { from.name = "Start" }
-        if !stops.contains(where: { $0.seconds == end }) { to.name = "Focus goal" }
-        return Road(origin: from, destination: to, meters: totalMeters(at: end) - totalMeters(at: start),
-                    drivingSeconds: end - start, points: points, source: road.source)
+        guard info.mode == .expedition else { return nil }
+        let end = plannedEnd(from: start, target: target, pace: pace)
+        return sessionPath(from: start, through: end).closeUp
+    }
+
+    public func plannedEnd(from start: Double, target: Double?, pace: Double) -> Double? {
+        guard let target, target > 0 else { return nil }
+        switch info.mode {
+        case .scenic: return road.drivingSeconds
+        case .expedition: return min(road.drivingSeconds, start + target * pace)
+        case .endurance: return start + target * pace
+        }
+    }
+
+    public func sessionPath(from start: Double, through end: Double?) -> SessionPath {
+        let origin = parkingSpot(at: start)
+        guard let end, end.isFinite, end > start else {
+            return SessionPath(start: origin, goal: nil, meters: 0, fullLaps: 0, highlight: [], closeUp: nil)
+        }
+        let length = road.drivingSeconds
+        let span = end - start
+        // Allow for rounding when a resumed drive ends exactly one lap later.
+        let count = floor(span / length + 1e-10)
+        let laps = info.mode == .endurance ? (Int(exactly: count) ?? 0) : 0
+        let lastStart = start + Double(laps) * length
+        let highlight = end - lastStart > 1e-7 ? trails(from: lastStart, through: end).flatMap { $0 } : []
+        var goal = parkingSpot(at: end)
+        let meters = totalMeters(at: end) - totalMeters(at: start)
+        var closeUp: Road?
+        if info.mode == .expedition {
+            var from = origin
+            if !stops.contains(where: { $0.seconds == start }) { from.name = "Start" }
+            if !stops.contains(where: { $0.seconds == end }) { goal.name = "Focus goal" }
+            closeUp = Road(origin: from, destination: goal, meters: meters, drivingSeconds: span,
+                           points: highlight, source: road.source)
+        }
+        goal.name = "Focus goal"
+        return SessionPath(start: origin, goal: goal, meters: meters, fullLaps: laps,
+                           highlight: highlight, closeUp: closeUp)
     }
 }

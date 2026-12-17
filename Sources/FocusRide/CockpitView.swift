@@ -5,12 +5,9 @@ import RideCore
 struct CockpitView: View {
     @ObservedObject var model: RideModel
     let route: USRoadTrip
-    @Binding var editing: Bool
     let start: () -> Void
     let showMap: () -> Void
 
-    private let charcoal = Color(red: 0.098, green: 0.106, blue: 0.11)
-    private let silver = Color(red: 0.72, green: 0.74, blue: 0.76)
     private var session: TripSession? { model.session }
     private var timed: Bool {
         if let session { return session.target != nil }
@@ -26,6 +23,35 @@ struct CockpitView: View {
         let task = model.departure.task.trimmingCharacters(in: .whitespacesAndNewlines)
         return task.isEmpty ? model.departure.mode.rawValue : task
     }
+
+    var body: some View {
+        let time = session.map { tripClock($0, at: model.now) }
+            ?? model.departure.minutes.map { clockText($0 * 60) } ?? "Untimed"
+        DriveInstrument(model: model, roadName: route.info.name, time: time, subtitle: subtitle,
+                        timed: timed, progress: progress,
+                        state: session.map { .running(paused: $0.runningSince == nil, pause: model.pauseTrip,
+                                                      finishLabel: "Finish", finish: model.parkTrip) }
+                            ?? .ready(start), showMap: showMap)
+    }
+}
+
+struct DriveInstrument: View {
+    enum Phase {
+        case ready(() -> Void)
+        case running(paused: Bool, pause: () -> Void, finishLabel: String, finish: () -> Void)
+    }
+
+    @ObservedObject var model: RideModel
+    let roadName: String
+    let time: String
+    let subtitle: String
+    let timed: Bool
+    let progress: Double
+    let state: Phase
+    let showMap: () -> Void
+    @State private var editing = false
+    private let charcoal = Color(red: 0.098, green: 0.106, blue: 0.11)
+    private let silver = Color(red: 0.72, green: 0.74, blue: 0.76)
 
     var body: some View {
         GeometryReader { geo in
@@ -68,7 +94,7 @@ struct CockpitView: View {
 
     private var header: some View {
         HStack(spacing: 30) {
-            if session != nil {
+            if case .running = state {
                 DriveWordmark()
             } else {
                 Button {
@@ -82,10 +108,10 @@ struct CockpitView: View {
             let road = HStack(spacing: 14) {
                 Image(systemName: "road.lanes").font(.system(size: 21))
                     .foregroundStyle(DriveInk.light)
-                Text(route.info.name).font(.system(size: 18, weight: .medium)).lineLimit(1)
+                Text(roadName).font(.system(size: 18, weight: .medium)).lineLimit(1)
                     .foregroundStyle(silver)
             }.frame(height: 40).contentShape(Rectangle())
-            if session != nil {
+            if case .running = state {
                 Button(action: showMap) { road }
                     .help("Show route map").accessibilityHint("Show route map")
             } else {
@@ -95,8 +121,6 @@ struct CockpitView: View {
     }
 
     private func readout(_ scale: CGFloat) -> Text {
-        let time = session.map { tripClock($0, at: model.now) }
-            ?? model.departure.minutes.map { clockText($0 * 60) } ?? "Untimed"
         // DIN's punctuation sits at the lowercase baseline. Use a centered
         // separator so the clock is still a single accessible string.
         var digits = AttributedString(time)
@@ -112,7 +136,7 @@ struct CockpitView: View {
         let display = readout(scale)
             .lineLimit(1).minimumScaleFactor(0.45)
             .padding(.horizontal, 40)
-        if let session {
+        if let session = model.session {
             Button { editing = true } label: { display }
                 .help("Change total duration").accessibilityHint("Change total duration")
                 .popover(isPresented: $editing) {
@@ -127,10 +151,10 @@ struct CockpitView: View {
     }
 
     @ViewBuilder private func controls(_ scale: CGFloat) -> some View {
-        if let session {
-            let paused = session.runningSince == nil
+        switch state {
+        case let .running(paused, pause, finishLabel, finish):
             HStack(spacing: 36 * scale) {
-                Button { model.pauseTrip() } label: {
+                Button(action: pause) {
                     Image(systemName: paused ? "play.fill" : "pause.fill")
                         .font(.system(size: 22 * scale, weight: .medium))
                         .foregroundStyle(charcoal)
@@ -139,12 +163,12 @@ struct CockpitView: View {
                 }
                 .accessibilityLabel(paused ? "Resume" : "Pause")
                 .help(paused ? "Resume" : "Pause").keyboardShortcut(.space, modifiers: [])
-                Button { model.parkTrip() } label: {
-                    Text("Finish").font(.system(size: 23 * scale, weight: .medium)).tracking(0.4 * scale)
+                Button(action: finish) {
+                    Text(finishLabel).font(.system(size: 23 * scale, weight: .medium)).tracking(0.4 * scale)
                         .frame(height: 52 * scale).contentShape(Rectangle())
                 }
             }
-        } else {
+        case let .ready(start):
             Button(action: start) {
                 Label("Start", systemImage: "power")
             }.buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)

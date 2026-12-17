@@ -19,7 +19,7 @@ struct DriveLayout {
     var mapInsets: NSEdgeInsets {
         NSEdgeInsets(top: 143, left: inset + column + 42, bottom: 104, right: max(85, size.width * 0.09))
     }
-    var shadeWidth: CGFloat { min(size.width, inset + column + 188) }
+    var shadeWidth: CGFloat { min(size.width, inset + column + 65) }
 }
 
 struct Overlook: View {
@@ -78,6 +78,23 @@ struct DriveWordmark: View {
 }
 
 extension View {
+    func driveMapStyle(_ layout: DriveLayout) -> some View {
+        self
+            .environment(\.colorScheme, .dark)
+            .overlay(alignment: .leading) {
+                LinearGradient(stops: [.init(color: DriveInk.night, location: 0),
+                                       .init(color: DriveInk.night.opacity(0.91), location: 0.51),
+                                       .init(color: DriveInk.night.opacity(0.66), location: 0.68),
+                                       .init(color: .clear, location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: layout.shadeWidth)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.90),
+                                                 .init(color: .clear, location: 0.97)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .allowsHitTesting(false)
+            }
+    }
+
     func driveGlass(radius: CGFloat = 24) -> some View {
         background(DriveInk.night.opacity(0.77), in: RoundedRectangle(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.17), lineWidth: 0.8))
