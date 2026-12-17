@@ -143,6 +143,7 @@ struct RoadMap: NSViewRepresentable {
     var guide: [Place] = []
     var selectPlace: ((Place) -> Void)? = nil
     var focus = false
+    var reviewID: UUID?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> MKMapView {
@@ -173,7 +174,7 @@ struct RoadMap: NSViewRepresentable {
                 map.preferredConfiguration = configuration
             }
         }
-        coordinator.update(map, origin: origin, road: road, progress: progress, follow: follow)
+        coordinator.update(map, origin: origin, road: road, progress: progress, follow: follow, reviewID: reviewID)
         coordinator.showGuide(guide, on: map)
     }
 
@@ -187,27 +188,37 @@ struct RoadMap: NSViewRepresentable {
         private var guideIDs: [String] = []
         private var distance: Double = 0
         private var mapID: String?
-        private var line: MKPolyline?
+        private var routeBounds: MKMapRect?
         private var track: RoadTrack?
         private var car: Pin?
         private var lastFollow = false
         private var lastCamera = Date.distantPast
         private var heading: Double = 0
 
-        func update(_ map: MKMapView, origin: Place, road: Road?, progress: Double?, follow: Bool) {
-            let id = road?.id ?? origin.id
+        func update(_ map: MKMapView, origin: Place, road: Road?, progress: Double?, follow: Bool, reviewID: UUID?) {
+            // Even an exact-target finish must remove the planned flag.
+            let id = reviewID?.uuidString ?? road?.id ?? origin.id
             let changed = mapID != id
             if changed {
                 mapID = id
                 distance = road?.meters ?? 0
                 map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations)
-                line = nil; car = nil; track = nil
+                routeBounds = nil; car = nil; track = nil
                 if !focus { map.addAnnotation(Pin(.departure, origin)) }
                 if let road {
                     let coords = road.points.map(\.coordinate)
                     let polyline = MKPolyline(coordinates: coords, count: coords.count)
-                    line = polyline; track = RoadTrack(road)
-                    map.addOverlay(polyline); map.addAnnotation(Pin(.arrival, road.destination))
+                    routeBounds = polyline.boundingMapRect; track = RoadTrack(road)
+                    map.addOverlay(polyline)
+                    if reviewID == nil { map.addAnnotation(Pin(.arrival, road.destination)) }
+                }
+                if reviewID != nil {
+                    // Give short drives and a stationary car some surrounding map.
+                    let parked = (road?.destination ?? origin).point.coordinate
+                    let center = MKMapPoint(parked)
+                    let r = 100 * MKMapPointsPerMeterAtLatitude(parked.latitude)
+                    let area = MKMapRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)
+                    routeBounds = routeBounds?.union(area) ?? area
                 }
             }
             currentOrigin = origin
@@ -215,8 +226,8 @@ struct RoadMap: NSViewRepresentable {
             let wasFollowing = lastFollow
             lastFollow = follow
             if changed || (wasFollowing && !follow) { frameVisibleRoute(map) }
-            if let progress, let track {
-                let sample = track.position(at: progress)
+            if let progress, track != nil || reviewID != nil {
+                let sample = track?.position(at: progress) ?? (point: origin.point, heading: 0)
                 heading = sample.heading
                 if car == nil {
                     let pin = Pin(.car, origin); pin.title = "Your car"; pin.coordinate = sample.point.coordinate
@@ -244,8 +255,8 @@ struct RoadMap: NSViewRepresentable {
             guard map.window != nil, map.bounds.height > 100 else { return }
             if lastFollow, let car {
                 map.setRegion(.init(center: car.coordinate, latitudinalMeters: 2400, longitudinalMeters: 2400), animated: false)
-            } else if let line {
-                map.setVisibleMapRect(line.boundingMapRect, edgePadding: insets, animated: false)
+            } else if let routeBounds {
+                map.setVisibleMapRect(routeBounds, edgePadding: insets, animated: false)
             } else if !guideIDs.isEmpty {
                 let pins = map.annotations.compactMap { $0 as? Pin }
                 var bounds = MKMapRect.null
@@ -264,7 +275,7 @@ struct RoadMap: NSViewRepresentable {
             guideIDs = ids
             map.removeAnnotations(map.annotations.compactMap { $0 as? Pin }.filter { $0.kind == .suggestion })
             map.addAnnotations(places.map { Pin(.suggestion, $0) })
-            if line == nil { frameVisibleRoute(map) }
+            if routeBounds == nil { frameVisibleRoute(map) }
         }
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             guard let pin = view.annotation as? Pin, pin.kind == .suggestion else { return }

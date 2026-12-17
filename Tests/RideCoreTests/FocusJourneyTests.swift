@@ -77,3 +77,63 @@ private let startTime = Date(timeIntervalSince1970: 5600)
     journal.leaveTripReview()
     #expect(journal.focusRoute(in: routes, saved: custom)?.info.id == destination.info.id)
 }
+
+private func verifyDrivenStretch(_ entry: TripEntry, on route: USRoadTrip) throws {
+    let road = try #require(route.drivenStretch(for: entry))
+    #expect(road.points.first == route.parkingSpot(at: entry.startPosition).point)
+    #expect(road.points.last == route.parkingSpot(at: entry.endPosition).point)
+    #expect(road.meters == route.totalMeters(at: entry.endPosition) - route.totalMeters(at: entry.startPosition))
+    #expect(road.drivingSeconds == entry.endPosition - entry.startPosition)
+}
+
+@Test func finishedTourShowsOnlyTheDrivenSection() throws {
+    let route = try #require(JourneyCatalog.load().first { $0.info.id == "pch-v1" })
+    var log = Journal()
+    for (target, elapsed) in [(1200.0 as Double?, 128.0), (60, 90), (nil, 30), (60, 60), (60, 0.01), (60, 0)] {
+        let start = log.departure(on: route)
+        log.beginTrip(task: "", target: target, on: route, at: startTime)
+        log.parkTrip(on: route, at: startTime.addingTimeInterval(elapsed))
+        let entry = try #require(log.expedition?.entries.last)
+        #expect(entry.startPosition == start)
+        #expect(abs(entry.endPosition - start - elapsed) < 0.00001)
+        if elapsed == 0 {
+            #expect(route.drivenStretch(for: entry) == nil)
+            #expect(entry.drivenMeters(on: route) == 0)
+        } else {
+            try verifyDrivenStretch(entry, on: route)
+            #expect(route.drivenStretch(for: entry)?.points == route.trails(from: start, through: entry.endPosition).first)
+        }
+        log.leaveTripReview()
+    }
+}
+
+@Test func finishedScenicDriveUsesTheSavedPositionAfterPaceChanges() throws {
+    let route = try #require(JourneyCatalog.load().first { $0.info.mode == .scenic })
+    var log = Journal()
+    log.beginTrip(task: "", target: 600, on: route, at: startTime)
+    log.changeTripTarget(1200, on: route, at: startTime.addingTimeInterval(300))
+    log.parkTrip(on: route, at: startTime.addingTimeInterval(750))
+    let entry = try #require(log.expedition?.entries.last)
+    #expect(abs(entry.endPosition - route.road.drivingSeconds * 0.75) < 0.00001)
+    try verifyDrivenStretch(entry, on: route)
+}
+
+@Test func finishedCircuitKeepsPartialLapsAndBoundsRepeatedGeometry() throws {
+    let route = try #require(JourneyCatalog.load().first { $0.info.id == "monaco-v1" })
+    let lap = route.road.drivingSeconds
+    var log = Journal()
+    for laps in [0.9, 0.2, 3.8, 100.3] {
+        log.beginTrip(task: "", target: 60, on: route, at: startTime, pace: 2)
+        log.parkTrip(on: route, at: startTime.addingTimeInterval(lap * laps / 2))
+        let entry = try #require(log.expedition?.entries.last)
+        try verifyDrivenStretch(entry, on: route)
+        let road = try #require(route.drivenStretch(for: entry))
+        if laps < 1 {
+            #expect(road.points == route.trails(from: entry.startPosition, through: entry.endPosition).flatMap { $0 })
+        } else {
+            #expect(road.points.count <= 2 * route.road.points.count + 4)
+            #expect(road.meters > route.road.meters * 3)
+        }
+        log.leaveTripReview()
+    }
+}

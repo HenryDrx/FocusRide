@@ -67,6 +67,24 @@ public struct USRoadTrip {
         return [track.line(from: a, to: b)]
     }
 
+    /// A finished drive uses its saved positions, independent of the timer or pace.
+    public func drivenStretch(for entry: TripEntry) -> Road? {
+        let start = entry.startPosition, end = entry.endPosition
+        guard entry.routeID == info.id, end > start else { return nil }
+        let points: [GeoPoint]
+        if info.mode == .endurance, end - start >= road.drivingSeconds {
+            // Draw a complete circuit without duplicating every lap. Retain both
+            // partial laps so the final point is always the parked car.
+            let a = progress(at: start).fraction, b = progress(at: end).fraction
+            points = track.line(from: a, to: 1) + (a > b ? road.points : []) + track.line(from: 0, to: b)
+        } else {
+            points = trails(from: start, through: end).flatMap { $0 }
+        }
+        return Road(origin: parkingSpot(at: start), destination: parkingSpot(at: end),
+                    meters: entry.drivenMeters(on: self), drivingSeconds: end - start,
+                    points: points, source: road.source)
+    }
+
     public func parkingSpot(at position: Double) -> Place {
         let seconds = localPosition(position)
         let progress = progress(at: seconds)
@@ -123,6 +141,9 @@ public struct TripEntry: Codable, Equatable, Identifiable {
     public var journeyID: String?
     public var hyperfocus: Bool?
     public var routeID: String { journeyID ?? RouteInfo.american.id }
+    public func drivenMeters(on route: USRoadTrip) -> Double {
+        route.totalMeters(at: endPosition) - route.totalMeters(at: startPosition)
+    }
 }
 
 public struct TripJournal: Codable, Equatable {

@@ -75,9 +75,9 @@ private struct TripDashboard: View {
         } else {
             let start = session?.startPosition ?? review?.startPosition ?? model.journal.departure(on: route)
             let current = session?.position(on: route, at: model.now) ?? review?.endPosition ?? start
-            let duration = session.map(\.target) ?? review.map(\.target) ?? model.departure.target
+            let duration = session.map(\.target) ?? model.departure.target
             FocusRoad(route: route, start: start, position: current, target: duration, pace: session?.pace ?? pace,
-                      follow: follow, explore: { explore = $0 })
+                      review: review, follow: follow, explore: { explore = $0 })
         }
     }
 

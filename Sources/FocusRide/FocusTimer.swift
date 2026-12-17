@@ -128,7 +128,7 @@ struct FocusTimer: View {
     }
 
     private func finished(_ entry: TripEntry) -> some View {
-        let distance = route.totalMeters(at: entry.endPosition) - route.totalMeters(at: entry.startPosition)
+        let distance = entry.drivenMeters(on: route)
         return HStack(spacing: 14) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 29)).foregroundStyle(Ink.blue)
             VStack(alignment: .leading, spacing: 5) {
