@@ -3,10 +3,28 @@ import SwiftUI
 import Combine
 import RideCore
 
+// Identify the dashboard without relying on SwiftUI's generated window title or ID.
+struct DashboardWindow: NSViewRepresentable {
+    let timer: FloatingTimer?
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        timer?.dashboard = view
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
 @MainActor final class FloatingTimer: NSObject, NSWindowDelegate {
+    final class Controls: ObservableObject {
+        @Published var expanded = false
+    }
+    let controls = Controls()
+    fileprivate weak var dashboard: NSView? {
+        didSet { refreshAfterWindowChange() }
+    }
     private let panel: NSPanel
     private var subscriptions = Set<AnyCancellable>()
-    private var expanded = false
+    private var requestedID: UUID?
     private var visibleID: UUID?
     private let compactSize = NSSize(width: 276, height: 36)
 
@@ -25,23 +43,46 @@ import RideCore
         let stored = UserDefaults.standard.string(forKey: "FocusRidePillOrigin").map(NSPointFromString)
         panel.setFrameOrigin(stored ?? NSPoint(x: screen.maxX - compactSize.width - 22, y: screen.maxY - 62))
         panel.delegate = self
-        panel.contentView = NSHostingView(rootView: TimerPill(model: model, resize: { [weak self] open in self?.resize(open) }))
+        let content = NSHostingView(rootView: TimerPill(model: model, controls: controls))
+        // The panel owns both sizes. Expanded controls must not constrain its collapsed height.
+        content.sizingOptions = []
+        panel.contentView = content
+        controls.$expanded.removeDuplicates().dropFirst()
+            .sink { [weak self] open in self?.resize(open) }.store(in: &subscriptions)
         model.$journal.map { $0.expedition?.session?.id ?? $0.active?.id }.removeDuplicates()
             .combineLatest(model.$menuOnly, model.$hiddenPillSession)
             .sink { [weak self] id, menuOnly, hidden in
-                DispatchQueue.main.async { self?.show(id: menuOnly || hidden == id ? nil : id) }
+                self?.requestedID = menuOnly || hidden == id ? nil : id
+                self?.refreshAfterWindowChange()
             }.store(in: &subscriptions)
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
+                     NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                     NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification,
+                     NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
+                     NSWindow.willCloseNotification] {
+            NotificationCenter.default.publisher(for: name)
+                .sink { [weak self] _ in self?.refreshAfterWindowChange() }.store(in: &subscriptions)
+        }
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.fitScreen() }.store(in: &subscriptions)
     }
+    private func refreshAfterWindowChange() {
+        // Read the settled key window after AppKit completes a transfer or close.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let window = self.dashboard?.window
+            let foreground = NSApp.isActive && window?.isVisible == true && window?.isMiniaturized == false &&
+                (window?.isKeyWindow == true || window?.attachedSheet != nil)
+            self.show(id: foreground ? nil : self.requestedID)
+        }
+    }
     private func show(id: UUID?) {
+        guard id != visibleID else { return }
+        if controls.expanded { controls.expanded = false }
         guard let id else { panel.orderOut(nil); visibleID = nil; return }
-        if visibleID != id { resize(false) }
         visibleID = id; fitScreen(); panel.orderFrontRegardless()
     }
     private func resize(_ open: Bool) {
-        guard expanded != open else { return }
-        expanded = open
         let frame = panel.frame
         let size = open ? NSSize(width: 322, height: 124) : compactSize
         panel.setFrame(NSRect(x: frame.minX, y: frame.maxY-size.height, width: size.width, height: size.height), display: true)
@@ -65,8 +106,7 @@ import RideCore
 
 private struct TimerPill: View {
     @ObservedObject var model: RideModel
-    let resize: (Bool) -> Void
-    @State private var expanded = false
+    @ObservedObject var controls: FloatingTimer.Controls
     private var drive: Drive? { model.journal.active }
     private var session: TripSession? { model.session }
     private var paused: Bool { session.map { $0.runningSince == nil } ?? (drive?.runningSince == nil) }
@@ -84,7 +124,7 @@ private struct TimerPill: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Button { setExpanded(!expanded) } label: {
+                Button { controls.expanded.toggle() } label: {
                     Text(session.map { tripClock($0, at: model.now) } ?? clockText(drive?.remaining(at: model.now) ?? 0))
                         .font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit()
                 }.accessibilityLabel("Show timer controls")
@@ -93,7 +133,7 @@ private struct TimerPill: View {
                 Spacer(minLength: 4)
                 PillDragHandle(paused: paused).frame(width: 18, height: 18)
             }
-            if expanded {
+            if controls.expanded {
                 if let route = model.tripRoute, let session {
                     let p = session.position(on: route, at: model.now), reading = route.progress(at: p)
                     Text(route.info.name + " · " + miles(route.totalMeters(at: p) - route.totalMeters(at: session.startPosition)) + " driven").lineLimit(1)
@@ -116,12 +156,8 @@ private struct TimerPill: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 17))
             .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.secondary.opacity(0.28)))
-            .onHover { setExpanded($0) }
-            .onChange(of: model.menuOnly) { _,_ in setExpanded(false) }
-            .onChange(of: model.hiddenPillSession) { _,_ in setExpanded(false) }
-            .onChange(of: session?.id ?? drive?.id) { _,_ in setExpanded(false) }
+            .onHover { controls.expanded = $0 }
     }
-    private func setExpanded(_ value: Bool) { expanded = value; resize(value) }
 }
 
 private struct PillDragHandle: NSViewRepresentable {

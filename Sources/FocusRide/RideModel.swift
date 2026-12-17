@@ -5,7 +5,7 @@ import MapKit
 
 @MainActor final class RideModel: ObservableObject {
     var openDashboard: (() -> Void)?
-    private var floatingTimer: FloatingTimer?
+    private(set) var floatingTimer: FloatingTimer?
     @Published private(set) var journal = Journal()
     @Published private(set) var origin: Place
     @Published private(set) var destination: Place?

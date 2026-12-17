@@ -13,7 +13,7 @@ struct FocusRideHome: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        dashboard.onAppear {
+        dashboard.background(DashboardWindow(timer: model.floatingTimer)).onAppear {
             let open = openWindow
             model.openDashboard = { open(id: "dashboard"); NSApp.activate(ignoringOtherApps: true) }
         }

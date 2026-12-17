@@ -4,20 +4,24 @@ FocusRide is a native macOS focus timer built around real roads and racing circu
 
 ## Start focusing
 
-Press **Start focus** or Return. A new logbook opens on the Pacific Coast Highway with 25 minutes ready. FocusRide remembers your timer preference. Click the duration to pick a preset, type 1–1,440 minutes, add an optional task, or choose **No time limit**.
+1. Choose your time. A new logbook opens on the Pacific Coast Highway with 25 minutes ready. Drag the scale for 5–120 minutes or click the time for a preset, 1–1,440 exact minutes or **No time limit**. Press **Continue**.
+2. Choose **Focus** for a quiet drive or **Hyperfocus** for reminders in selected apps. Add a task if you like, then press **Get in**.
+3. Press **START** in the car to begin timing. FocusRide remembers your duration and mode. Return activates each step’s main button.
 
 On a touring road, the map previews how far the timer will take you from your parking spot. The flag shows the planned distance. Click the location arrow to follow your car, or use the map button to zoom back out. The timer card shows progress toward your focus target. Click the time to change the total duration during a session.
 
 Press Space to pause or resume. Running time includes sleep and time away. A paused session stays paused across restarts. The clock keeps counting overtime until you click **Finish**. Your time and distance go into the logbook. Click **Done** to return to the timer.
 
-The floating timer stays available when the main window closes. Hover for controls, click the task to reopen the map, or select **Menu bar only**. The waveform button opens sounds, car colors and weather for your virtual location. The book opens your sessions, journey map and postcards.
+The floating timer appears when you switch apps, minimize the dashboard or close it. It gets out of the way when you return to the dashboard. Hover for controls or click the task to reopen the map. **Hide** hides it for this session. **Menu bar only** keeps it hidden across sessions.
+
+The waveform button opens sounds, car colors and weather for your virtual location. The book opens your sessions, journey map and postcards.
 
 ## Options
 
 The **…** menu holds the optional controls.
 
-- **App reminders** lets you pick distracting apps. After 15 continuous seconds in a selected app, the floating timer and menu bar remind you of your task. Pausing stops reminders. Reminders apply to new focus sessions and leave all apps accessible.
-- **Change road** shows all the roads in one list. Select a road to preview it with the current duration and task. **Custom destination** lets you plan your own scenic drive. Each row’s menu includes **Drive there** to plan an approach from your last stop, a searched place or your current location. Use **Start focus** on the map to start. Parking on an approach saves the road offline.
+- **Hyperfocus apps** lets you pick distracting apps. After 15 continuous seconds in a selected app during Hyperfocus, the floating timer and menu bar remind you of your task. Pausing stops reminders. All apps remain accessible.
+- **Change road** shows all the roads in one list. Select a road to preview it with the current duration and task. **Custom destination** lets you plan your own scenic drive. Each row’s menu includes **Drive there** to plan an approach from your last stop, a searched place or your current location. Parking on an approach saves the road offline.
 - **Free drive** opens destination search. **Set up Ambient** opens optional background tracking.
 
 Touring roads resume at the last stop. After completing one, the next road is ready automatically. Completing an approach brings up its destination road. Timed scenic drives start at the beginning and arrive at the focus target, even if you change it mid-drive. Circuits are only selected manually and remember partial laps between sessions.
