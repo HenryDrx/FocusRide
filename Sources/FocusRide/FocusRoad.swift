@@ -25,6 +25,7 @@ struct FocusRoad: View {
     let pace: Double
     let review: TripEntry?
     let follow: Bool
+    let insets: NSEdgeInsets
     let explore: (Place) -> Void
     @State private var cache = StretchCache()
 
@@ -45,7 +46,7 @@ struct FocusRoad: View {
 
     private func map(_ road: Road?, progress: Double, from: Double, to: Double) -> some View {
         RoadMap(origin: road?.origin ?? route.parkingSpot(at: to), road: road, progress: progress, follow: follow,
-                fitInsets: .init(top: 97, left: 92, bottom: 228, right: 92),
+                fitInsets: insets,
                 guide: review == nil ? route.stops.filter { $0.seconds > from && $0.seconds < to }.map(\.place) :
                     route.passed(from: from, through: to).filter { $0.id != road?.destination.id },
                 selectPlace: explore, focus: true, reviewID: review?.id)

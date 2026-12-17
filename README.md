@@ -6,13 +6,15 @@ FocusRide is a native macOS focus timer built around real roads and racing circu
 
 1. Choose your time. A new logbook opens on the Pacific Coast Highway with 25 minutes ready. Drag the scale for 5–120 minutes or click the time for a preset, 1–1,440 exact minutes or **No time limit**. Press **Continue**.
 2. Choose **Focus** for a quiet drive or **Hyperfocus** for reminders in selected apps. Add a task if you like, then press **Get in**.
-3. Press **START** in the car to begin timing. FocusRide remembers your duration and mode. Return activates each step’s main button.
+3. Press **Start** to begin timing. FocusRide remembers your duration and mode. Return activates each step’s main button.
 
-On a touring road, the map previews how far the timer will take you from your parking spot. The flag shows the planned distance. Click the location arrow to follow your car, or use the map button to zoom back out. The timer card shows progress toward your focus target. Click the time to change the total duration during a session.
+The orange car moves toward the flag as your focus time passes. In overtime it stays at the flag. Without a time limit, the car shows your position along the road or current lap. Click the time to change the total duration during a session.
+
+Click the road name to preview the map before you start or open the live map while focusing. Click the location arrow to follow your car, or use the map button to zoom back out. **Back to timer** returns to the quiet screen.
 
 Press Space to pause or resume. Running time includes sleep and time away. A paused session stays paused across restarts. The clock keeps counting overtime until you click **Finish**. Your time and distance go into the logbook. Click **Done** to return to the timer.
 
-The floating timer appears when you switch apps, minimize the dashboard or close it. It gets out of the way when you return to the dashboard. Hover for controls or click the task to reopen the map. **Hide** hides it for this session. **Menu bar only** keeps it hidden across sessions.
+The floating timer appears when you switch apps, minimize the dashboard or close it. It gets out of the way when you return to the dashboard. Hover for controls or click the task to reopen the dashboard. **Hide** hides it for this session. **Menu bar only** keeps it hidden across sessions.
 
 The waveform button opens sounds, car colors and weather for your virtual location. The book opens your sessions, journey map and postcards.
 

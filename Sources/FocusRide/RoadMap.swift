@@ -91,8 +91,8 @@ private final class FocusMarker: MKAnnotationView {
                 Label(miles(distance), systemImage: "flag.fill")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .fixedSize()
-                    .foregroundStyle(.white).padding(.horizontal, 12).frame(height: 30)
-                    .background(Ink.text, in: Capsule())
+                    .foregroundStyle(DriveInk.night).padding(.horizontal, 12).frame(height: 30)
+                    .background(DriveInk.sun, in: Capsule())
                     .shadow(color: .black.opacity(0.15), radius: 3, y: 2).padding(6)
             )
             frame.size = badge.fittingSize
@@ -104,7 +104,7 @@ private final class FocusMarker: MKAnnotationView {
             canShowCallout = true
         } else {
             let dot = NSHostingView(rootView:
-                Circle().fill(.white).strokeBorder(Ink.blue, lineWidth: 3)
+                Circle().fill(DriveInk.night).strokeBorder(DriveInk.sun, lineWidth: 3)
                     .frame(width: 12, height: 12).padding(7)
             )
             frame.size = dot.fittingSize
@@ -148,6 +148,7 @@ struct RoadMap: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> MKMapView {
         let map = FittedMap(frame: NSRect(x: 0, y: 0, width: 900, height: 620))
+        if focus { map.appearance = NSAppearance(named: .darkAqua) }
         let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         configuration.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = configuration
@@ -244,16 +245,34 @@ struct RoadMap: NSViewRepresentable {
                 }
                 if follow && (!wasFollowing || changed || Date().timeIntervalSince(lastCamera) >= 3) {
                     let center = sample.point.coordinate
-                    if !wasFollowing || changed {
+                    if focus {
+                        frameCar(map, at: center, resetZoom: !wasFollowing || changed)
+                    } else if !wasFollowing || changed {
                         map.setRegion(.init(center: center, latitudinalMeters: 2_000, longitudinalMeters: 2_000), animated: false)
                     } else { map.setCenter(center, animated: false) }
                     lastCamera = Date()
                 }
             } else if let car { map.removeAnnotation(car); self.car = nil }
         }
+        // Leave the timer column free when following, even as the road curves.
+        private func frameCar(_ map: MKMapView, at coordinate: CLLocationCoordinate2D, resetZoom: Bool) {
+            let center = MKMapPoint(coordinate)
+            let side = 2000 * MKMapPointsPerMeterAtLatitude(coordinate.latitude)
+            let rect = MKMapRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+            if resetZoom {
+                map.setVisibleMapRect(rect, edgePadding: insets, animated: false)
+            } else {
+                let visible = map.visibleMapRect
+                let x = visible.width * (insets.left - insets.right) / (2 * max(1, map.bounds.width))
+                let y = visible.height * (insets.top - insets.bottom) / (2 * max(1, map.bounds.height))
+                map.setCenter(MKMapPoint(x: center.x - x, y: center.y - y).coordinate, animated: false)
+            }
+        }
         func frameVisibleRoute(_ map: MKMapView) {
             guard map.window != nil, map.bounds.height > 100 else { return }
-            if lastFollow, let car {
+            if lastFollow, let car, focus {
+                frameCar(map, at: car.coordinate, resetZoom: true)
+            } else if lastFollow, let car {
                 map.setRegion(.init(center: car.coordinate, latitudinalMeters: 2400, longitudinalMeters: 2400), animated: false)
             } else if let routeBounds {
                 map.setVisibleMapRect(routeBounds, edgePadding: insets, animated: false)
@@ -285,7 +304,8 @@ struct RoadMap: NSViewRepresentable {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let renderer = MKPolylineRenderer(polyline: line)
-            renderer.strokeColor = routeInk; renderer.lineWidth = 5; renderer.lineJoin = .round; renderer.lineCap = .round
+            renderer.strokeColor = focus ? DriveInk.route : routeInk
+            renderer.lineWidth = focus ? 4 : 5; renderer.lineJoin = .round; renderer.lineCap = .round
             return renderer
         }
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {

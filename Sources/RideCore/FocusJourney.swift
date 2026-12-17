@@ -1,5 +1,14 @@
 import Foundation
 
+extension TripSession {
+    /// Timed drives measure focus. Without a time limit, show the car's
+    /// actual place along this road or the current lap.
+    public func focusProgress(on route: USRoadTrip, at date: Date) -> Double {
+        if let target, target > 0 { return min(1, elapsed(at: date) / target) }
+        return route.progress(at: position(on: route, at: date)).meters / route.road.meters
+    }
+}
+
 extension Journal {
     /// Match the parking rules used when starting the timer, including replays.
     public func departure(on route: USRoadTrip) -> Double {

@@ -1,121 +1,199 @@
 import SwiftUI
 import RideCore
 
-/// The illustration is a stationary interior. All instruments and the ignition
-/// are native controls, positioned in the artwork's 1536 × 1024 coordinate space.
+/// The parked car and the running timer share the same instrument.
 struct CockpitView: View {
-    let draft: FocusDeparture
-    let road: String
-    let error: String?
-    let back: () -> Void
+    @ObservedObject var model: RideModel
+    let route: USRoadTrip
+    @Binding var editing: Bool
     let start: () -> Void
+    let showMap: () -> Void
 
-    private static let interior = JourneyCatalog.asset("Cockpit", extension: "png")
-        .flatMap { NSImage(contentsOf: $0) }
-    private var task: String { draft.task.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private let charcoal = Color(red: 0.098, green: 0.106, blue: 0.11)
+    private let silver = Color(red: 0.72, green: 0.74, blue: 0.76)
+    private var session: TripSession? { model.session }
+    private var timed: Bool {
+        if let session { return session.target != nil }
+        return model.departure.minutes != nil
+    }
+    private var progress: Double {
+        if let session { return session.focusProgress(on: route, at: model.now) }
+        if timed { return 0 }
+        return route.progress(at: model.journal.departure(on: route)).meters / route.road.meters
+    }
+    private var subtitle: String {
+        if session != nil { return model.focusSubtitle(on: route) }
+        let task = model.departure.task.trimmingCharacters(in: .whitespacesAndNewlines)
+        return task.isEmpty ? model.departure.mode.rawValue : task
+    }
 
     var body: some View {
         GeometryReader { geo in
-            // Keep the hub visible on wide displays and crop the side windows on tall ones.
-            let height = geo.size.height
-            let width = geo.size.width
-            let scale = max(height / 1024, min(width, height * 1.94) / 1536)
-            let artWidth = 1536 * scale
-            let artHeight = 1024 * scale
-            let top = (height - artHeight) * 0.88
-            let left = (width - artWidth) / 2
+            let size = geo.size
+            let scale = min(1.55, size.width / 960, size.height / 640)
+            let middle = size.width / 2
             ZStack {
-                Color(red: 0.035, green: 0.06, blue: 0.09)
-                if let interior = Self.interior {
-                    Image(nsImage: interior).resizable()
-                        .frame(width: artWidth, height: artHeight)
-                        .position(x: width / 2, y: top + artHeight / 2)
-                        .accessibilityHidden(true)
+                charcoal
+                header
+                    .padding(.horizontal, 38 * scale)
+                    .position(x: middle, y: max(42, 41 * scale))
+                clock(scale)
+                    .position(x: middle, y: size.height * 0.315 - 9 * scale)
+                Text(subtitle)
+                    .font(.system(size: 26 * scale, weight: .medium)).tracking(scale)
+                    .foregroundStyle(silver).lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: size.width * 0.86)
+                    .position(x: middle, y: size.height * 0.457)
+                if let error = model.storageMessage {
+                    HStack {
+                        Text(error)
+                        Button("Reload") { model.loadJournal() }.buttonStyle(.bordered)
+                    }.padding(.horizontal, 32)
+                        .position(x: middle, y: size.height * 0.55)
                 }
-                timeGauge(scale)
-                    .position(x: left + 595 * scale, y: top + 670 * scale)
-                modeGauge(scale)
-                    .position(x: left + 941 * scale, y: top + 670 * scale)
-                Button(action: start) {
-                    VStack(spacing: 6 * scale) {
-                        Image(systemName: "power")
-                            .font(.system(size: 39 * scale, weight: .medium))
-                        Text("START").tracking(2 * scale)
-                            .font(.system(size: 29 * scale, weight: .semibold, design: .rounded))
-                    }.frame(width: 190 * scale, height: 190 * scale).contentShape(Circle())
-                }.buttonStyle(IgnitionStyle())
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityLabel("Start " + draft.mode.rawValue)
-                    .help("Start the engine and focus timer")
-                    .position(x: left + 763 * scale, y: top + 846 * scale)
-                VStack(spacing: 12) {
-                    ZStack {
-                        HStack {
-                            Button(action: back) {
-                                Label("Back", systemImage: "chevron.left")
-                                    .padding(.horizontal, 15).frame(height: 36)
-                                    .background(.black.opacity(0.55), in: Capsule())
-                            }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
-                            Spacer()
-                        }
-                        HStack(spacing: 9) {
-                            Image(systemName: task.isEmpty ? "road.lanes" : "scope")
-                            Text(task.isEmpty ? road : task).lineLimit(1)
-                        }.padding(.horizontal, 18).frame(height: 36)
-                            .background(.black.opacity(0.55), in: Capsule())
-                            .frame(maxWidth: width - 320)
-                    }.font(.system(size: 14, weight: .medium))
-                    if let error {
-                        Text(error).padding(12).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
-                    }
-                    Spacer()
-                }.padding(.horizontal, 24).padding(.top, 46)
+                ProgressView(value: progress)
+                    .progressViewStyle(DriveProgressStyle(timed: timed, scale: scale))
+                    .frame(height: 100 * scale)
+                    .padding(.horizontal, size.width * 0.046)
+                    .position(x: middle, y: size.height * 0.697)
+                    .accessibilityLabel(timed ? "Focus progress" : "Route progress")
+                controls(scale)
+                    .position(x: middle, y: size.height * 0.86)
             }
-            .frame(width: width, height: height).clipped()
-            .foregroundStyle(.white)
+            .foregroundStyle(DriveInk.light)
+            .buttonStyle(.plain)
+            .environment(\.colorScheme, .dark)
         }
     }
 
-    private func timeGauge(_ scale: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            if let minutes = draft.minutes {
-                Text("\(minutes)").font(.system(size: 44 * scale, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                Text("MIN").tracking(2 * scale).font(.system(size: 16 * scale, weight: .medium))
+    private var header: some View {
+        HStack(spacing: 30) {
+            if session != nil {
+                DriveWordmark()
             } else {
-                Image(systemName: "infinity").font(.system(size: 40 * scale, weight: .medium))
-                Text("Untimed").font(.system(size: 18 * scale, weight: .medium))
+                Button {
+                    model.departure.back()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                        .font(.system(size: 17, weight: .medium)).frame(height: 40)
+                }.keyboardShortcut(.cancelAction).help("Back to mode")
             }
-        }.shadow(color: .cyan.opacity(0.5), radius: 6)
-            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            let road = HStack(spacing: 14) {
+                Image(systemName: "road.lanes").font(.system(size: 21))
+                    .foregroundStyle(DriveInk.light)
+                Text(route.info.name).font(.system(size: 18, weight: .medium)).lineLimit(1)
+                    .foregroundStyle(silver)
+            }.frame(height: 40).contentShape(Rectangle())
+            if session != nil {
+                Button(action: showMap) { road }
+                    .help("Show route map").accessibilityHint("Show route map")
+            } else {
+                road
+            }
+        }
     }
 
-    private func modeGauge(_ scale: CGFloat) -> some View {
-        VStack(spacing: 6 * scale) {
-            Image(systemName: draft.mode == .focus ? "scope" : "moon.fill")
-                .font(.system(size: 35 * scale, weight: .medium))
-            Text(draft.mode.rawValue).font(.system(size: 19 * scale, weight: .semibold, design: .rounded))
-        }.shadow(color: .cyan.opacity(0.5), radius: 6)
-            .accessibilityElement(children: .combine)
+    private func readout(_ scale: CGFloat) -> Text {
+        let time = session.map { tripClock($0, at: model.now) }
+            ?? model.departure.minutes.map { clockText($0 * 60) } ?? "Untimed"
+        // DIN's punctuation sits at the lowercase baseline. Use a centered
+        // separator so the clock is still a single accessible string.
+        var digits = AttributedString(time)
+        for index in digits.characters.indices where digits.characters[index] == ":" {
+            digits[index...index].font = .system(size: 153 * scale)
+            digits[index...index].baselineOffset = 19 * scale
+        }
+        return Text(digits).font(.custom("DINAlternate-Bold", fixedSize: 159 * scale))
+            .monospacedDigit().tracking(7 * scale)
+    }
+
+    @ViewBuilder private func clock(_ scale: CGFloat) -> some View {
+        let display = readout(scale)
+            .lineLimit(1).minimumScaleFactor(0.45)
+            .padding(.horizontal, 40)
+        if let session {
+            Button { editing = true } label: { display }
+                .help("Change total duration").accessibilityHint("Change total duration")
+                .popover(isPresented: $editing) {
+                    TimerEditor(target: session.target, running: true) { minutes in
+                        model.setTripTarget(minutes.map { Double($0 * 60) })
+                        editing = false
+                    }.environment(\.colorScheme, .light).foregroundStyle(Ink.text)
+                }
+        } else {
+            display
+        }
+    }
+
+    @ViewBuilder private func controls(_ scale: CGFloat) -> some View {
+        if let session {
+            let paused = session.runningSince == nil
+            HStack(spacing: 36 * scale) {
+                Button { model.pauseTrip() } label: {
+                    Image(systemName: paused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 22 * scale, weight: .medium))
+                        .foregroundStyle(charcoal)
+                        .frame(width: 57 * scale, height: 57 * scale)
+                        .background(DriveInk.light, in: Circle()).contentShape(Circle())
+                }
+                .accessibilityLabel(paused ? "Resume" : "Pause")
+                .help(paused ? "Resume" : "Pause").keyboardShortcut(.space, modifiers: [])
+                Button { model.parkTrip() } label: {
+                    Text("Finish").font(.system(size: 23 * scale, weight: .medium)).tracking(0.4 * scale)
+                        .frame(height: 52 * scale).contentShape(Rectangle())
+                }
+            }
+        } else {
+            Button(action: start) {
+                Label("Start", systemImage: "power")
+            }.buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
+                .accessibilityLabel("Start " + model.departure.mode.rawValue)
+        }
     }
 }
 
-private struct IgnitionStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+private struct DriveProgressStyle: ProgressViewStyle {
+    let timed: Bool
+    let scale: CGFloat
+    private static let coupe = JourneyCatalog.asset("Coupe", extension: "png")
+        .flatMap { NSImage(contentsOf: $0) }
 
     func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
-        let light = Color(red: 0.42, green: 0.83, blue: 1)
-        configuration.label
-            .foregroundStyle(.white)
-            .shadow(color: light.opacity(0.65), radius: 4)
-            .background {
-                Circle().fill(LinearGradient(colors: [Ink.forest, Ink.text, .black], startPoint: .top, endPoint: .bottom))
-                    .overlay(Circle().strokeBorder(light, lineWidth: pressed ? 4 : 2))
-                    .shadow(color: light.opacity(pressed ? 1 : 0.55), radius: pressed ? 14 : 6)
-                    .shadow(color: .black, radius: 4, y: 4)
+        GeometryReader { geo in
+            let fraction = configuration.fractionCompleted ?? 0
+            let width = geo.size.width - (timed ? 23 * scale : 0)
+            let baseline = geo.size.height / 2
+            let carWidth = 117 * scale
+            let carHeight = carWidth * 713 / 2206
+            ZStack(alignment: .topLeading) {
+                Path { line in
+                    line.move(to: CGPoint(x: 0, y: baseline))
+                    line.addLine(to: CGPoint(x: width, y: baseline))
+                    for tick in 0...20 {
+                        let x = width * CGFloat(tick) / 20
+                        line.move(to: CGPoint(x: x, y: baseline))
+                        line.addLine(to: CGPoint(x: x, y: baseline + 10 * scale))
+                    }
+                }
+                .stroke(LinearGradient(stops: [.init(color: DriveInk.light, location: fraction),
+                                               .init(color: Color(red: 0.47, green: 0.49, blue: 0.51), location: fraction)],
+                                       startPoint: .leading, endPoint: .trailing), lineWidth: 1.8 * scale)
+                .frame(width: width)
+                if timed {
+                    Image(systemName: "flag.checkered")
+                        .resizable().frame(width: 24 * scale, height: 32 * scale)
+                        .position(x: width + 11 * scale, y: baseline - 16 * scale)
+                }
+                if let car = Self.coupe {
+                    Image(nsImage: car).resizable().interpolation(.high)
+                        .frame(width: carWidth, height: carHeight)
+                        .position(x: carWidth / 2 + (width - carWidth) * fraction,
+                                  y: baseline - carHeight / 2 + scale)
+                }
             }
-            .scaleEffect(pressed && !reduceMotion ? 0.94 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: pressed)
+            .accessibilityElement(children: .ignore)
+            .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+        }
     }
 }

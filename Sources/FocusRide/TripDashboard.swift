@@ -38,6 +38,8 @@ private struct TripDashboard: View {
     @State private var dailyRouteID = ""
     @State private var dailyDestinationID = ""
     @State private var follow = false
+    @State private var preview = false
+    @State private var liveMap = false
     @State private var editing = false
     @State private var ambience = false
     @State private var browse = false
@@ -68,72 +70,147 @@ private struct TripDashboard: View {
         return speed > 0 && speed.isFinite ? speed : 1
     }
 
-    @ViewBuilder private var map: some View {
+    private var planning: Bool { !ambient && session == nil && review == nil }
+    private var showingTimer: Bool { inCar || (session != nil && !liveMap) }
+    private var showingMap: Bool { !planning || preview }
+
+    @ViewBuilder private func landscape(_ layout: DriveLayout) -> some View {
         if ambient {
             DailyRoad(route: route, daily: model.journal.currentDaily, start: model.journal.dailyStart(on: route),
                       destination: dailyDestinationID, follow: follow, explore: { explore = $0 })
-        } else {
+        } else if showingMap {
             let start = session?.startPosition ?? review?.startPosition ?? model.journal.departure(on: route)
             let current = session?.position(on: route, at: model.now) ?? review?.endPosition ?? start
             let duration = session.map(\.target) ?? model.departure.target
             FocusRoad(route: route, start: start, position: current, target: duration, pace: session?.pace ?? pace,
-                      review: review, follow: follow, explore: { explore = $0 })
+                      review: review, follow: follow, insets: layout.mapInsets, explore: { explore = $0 })
+                .environment(\.colorScheme, .dark)
+                .overlay(alignment: .leading) {
+                    LinearGradient(stops: [.init(color: DriveInk.night, location: 0),
+                                           .init(color: DriveInk.night.opacity(0.91), location: 0.51),
+                                           .init(color: DriveInk.night.opacity(0.66), location: 0.68),
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: layout.shadeWidth)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.90),
+                                                     .init(color: .clear, location: 0.97)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .allowsHitTesting(false)
+                }
+        } else {
+            Overlook()
         }
     }
 
-    private var dashboard: some View {
+    private var projectedDistance: Double? {
+        guard let target = model.departure.target else { return nil }
+        let start = model.journal.departure(on: route)
+        let end = route.info.mode == .scenic ? route.road.drivingSeconds : start + target * pace
+        return route.totalMeters(at: end) - route.totalMeters(at: start)
+    }
+
+    @ViewBuilder private var routeLine: some View {
+        if planning {
+            Button {
+                preview.toggle()
+                follow = false
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: preview ? "car.side.fill" : "map")
+                        .font(.system(size: 17, weight: .medium))
+                    Text(preview ? "Back to car" : route.info.name).lineLimit(1)
+                    if let distance = projectedDistance, !preview {
+                        Text(miles(distance)).monospacedDigit().foregroundStyle(DriveInk.secondary)
+                    }
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }.frame(height: 40).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(preview ? "Back to car" : "Preview drive on map")
+            .accessibilityHint(preview ? "Return to the car" : "Show route preview")
+        } else if let review {
+            let stop = route.parkingSpot(at: review.endPosition)
+            Button { explore = stop } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "mappin.and.ellipse")
+                    Text(stop.name).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }.frame(height: 40).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Explore parking spot")
+        } else {
+            Label(route.info.name, systemImage: "road.lanes").lineLimit(1).frame(height: 40)
+        }
+    }
+
+    private func dashboard(_ layout: DriveLayout) -> some View {
         ZStack {
-            VStack(spacing: 12) {
+            if !ambient {
+                FocusTimer(model: model, route: route, review: review, layout: layout, editing: $editing,
+                           chooseApps: { reminders = true })
+                    .environment(\.colorScheme, .dark)
+                    .padding(.leading, layout.inset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(spacing: 0) {
                 toolbar
-                Spacer()
+                    .padding(.leading, ambient ? 48 : layout.inset)
+                    .padding(.trailing, 30).padding(.top, 41)
+                Spacer(minLength: 6)
                 if let message = model.storageMessage {
                     HStack {
                         Text(message)
                         Button("Reload") { model.loadJournal() }
-                    }.padding(12).glassPanel(14)
+                    }.padding(12).glassPanel(14).padding(.horizontal, 20)
                 }
                 if ambient {
                     AmbientTicket(model: model, route: route, routeID: $dailyRouteID,
                                   destinationID: $dailyDestinationID, explore: $explore)
                         .padding(17).frame(width: 640).atlasCard()
                         .shadow(color: .black.opacity(0.13), radius: 10, y: 3)
+                        .padding(.bottom, 42)
                 } else {
-                    FocusTimer(model: model, route: route, review: review, editing: $editing,
-                               chooseApps: { reminders = true })
+                    HStack {
+                        routeLine.font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(DriveInk.light).frame(maxWidth: layout.size.width * 0.57, alignment: .leading)
+                        Spacer()
+                        if showingMap {
+                            tool(follow ? "map" : "location.fill", follow ? "Show drive" : "Follow car") { follow.toggle() }
+                                .driveGlass()
+                        }
+                    }.padding(.leading, layout.inset).padding(.trailing, 32)
+                        .padding(.bottom, showingMap ? 52 : 35)
                 }
-            }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 42)
-            VStack {
-                Spacer()
-                HStack(alignment: .bottom) {
-                    Link("© OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                        .font(.caption2).foregroundStyle(Ink.muted).padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(.regularMaterial, in: Capsule())
+            }
+            if showingMap {
+                VStack {
                     Spacer()
-                    if !ambient {
-                        tool(follow ? "map" : "location", follow ? "Show drive" : "Follow car") { follow.toggle() }
-                            .background(.white.opacity(0.94), in: Circle())
-                            .shadow(color: Ink.forest.opacity(0.16), radius: 6, y: 2)
-                            .padding(.bottom, 18).padding(.trailing, 12)
-                    }
-                }
-            }.padding(.horizontal, 8).padding(.bottom, 23)
+                    Link("© OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                        .font(.caption2).foregroundStyle(ambient ? Ink.muted : DriveInk.light)
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(ambient ? Color.white.opacity(0.8) : DriveInk.night.opacity(0.74), in: Capsule())
+                }.padding(.bottom, 8)
+            }
         }
     }
 
     var body: some View {
-        ZStack {
-            map.ignoresSafeArea()
-                .allowsHitTesting(!inCar).accessibilityHidden(inCar)
-            if inCar {
-                CockpitView(draft: model.departure, road: route.info.name, error: model.storageMessage,
-                            back: { model.departure.back() }, start: start)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-            } else {
-                dashboard.transition(.opacity)
+        GeometryReader { geometry in
+            let layout = DriveLayout(size: geometry.size)
+            ZStack {
+                DriveInk.night
+                if showingTimer {
+                    CockpitView(model: model, route: route, editing: $editing,
+                                start: start, showMap: { liveMap = true })
+                        .transition(.opacity)
+                } else {
+                    landscape(layout).transition(.opacity)
+                    dashboard(layout).transition(.opacity)
+                }
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: showingTimer)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: preview)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.38), value: inCar)
+        .ignoresSafeArea()
         .preferredColorScheme(.light).tint(Ink.blue)
         .sheet(item: $explore) { ExploreStop(place: $0) }
         .sheet(isPresented: $book) { TripBook(model: model) }
@@ -142,6 +219,7 @@ private struct TripDashboard: View {
         }
         .sheet(isPresented: $browse) {
             RouteBrowser(model: model, current: route) { road, custom in
+                preview = true
                 selected = road
                 saved = custom
                 follow = false
@@ -152,7 +230,8 @@ private struct TripDashboard: View {
         .onChange(of: model.departure.minutes) { _, _ in follow = false }
         .onChange(of: session?.id) { _, id in
             editing = false
-            if id == nil { follow = false }
+            liveMap = false
+            if id == nil { follow = false; preview = false }
         }
         .onChange(of: model.journal.currentDaily?.id) { old, new in
             if old != nil && new == nil { model.showingAmbient = false }
@@ -165,9 +244,16 @@ private struct TripDashboard: View {
                 Button("Back to timer", systemImage: "chevron.left") {
                     model.showingAmbient = false
                 }.buttonStyle(.plain).padding(.horizontal, 14).frame(height: 38).glassPanel(19)
+            } else if session != nil {
+                Button("Back to timer", systemImage: "chevron.left") {
+                    liveMap = false
+                }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                    .foregroundStyle(DriveInk.light).padding(.horizontal, 14).frame(height: 38).driveGlass()
+            } else {
+                DriveWordmark()
             }
             Spacer()
-            HStack(spacing: 0) {
+            HStack(spacing: 2) {
                 tool("waveform", "Drive sounds and appearance") { ambience.toggle() }
                     .popover(isPresented: $ambience) { AtmosphereSettings(settings: model.atmosphere) }
                 tool("book.closed", "Logbook") { book = true }
@@ -199,28 +285,26 @@ private struct TripDashboard: View {
                     } label: {
                         Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
                     }.menuStyle(.borderlessButton).menuIndicator(.hidden)
-                        .frame(width: 38, height: 38).tint(Ink.text)
+                        .frame(width: 38, height: 38).tint(DriveInk.light).foregroundStyle(DriveInk.light)
                         .help("More options").accessibilityLabel("More options")
                 }
             }
-            .padding(.horizontal, 4).padding(.vertical, 2)
-            .background {
-                Capsule().fill(.white.opacity(0.95))
-                    .shadow(color: Ink.forest.opacity(0.14), radius: 8, y: 2)
-            }
-        }.padding(.leading, 64).foregroundStyle(Ink.text)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .driveGlass()
+        }
     }
 
     private func tool(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Ink.text).frame(width: 38, height: 38).contentShape(Rectangle())
+                .foregroundStyle(DriveInk.light).frame(width: 38, height: 38).contentShape(Rectangle())
         }.buttonStyle(.plain).help(label).accessibilityLabel(label)
     }
 
     private func start() {
         model.ignite(on: route, pace: pace, saved: saved)
         if session != nil {
+            preview = false
             selected = nil
             saved = nil
         }

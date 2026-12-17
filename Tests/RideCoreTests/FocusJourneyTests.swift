@@ -4,6 +4,38 @@ import Testing
 
 private let startTime = Date(timeIntervalSince1970: 5600)
 
+@Test func focusProgressStopsWithTheTimerAndAtTheFlag() throws {
+    let route = try #require(JourneyCatalog.load().first)
+    var journal = Journal()
+    func progress(_ seconds: Double) throws -> Double {
+        let session = try #require(journal.expedition?.session)
+        return session.focusProgress(on: route, at: startTime.addingTimeInterval(seconds))
+    }
+    journal.beginTrip(task: "", target: 600, on: route, at: startTime)
+    #expect(try progress(0) == 0)
+    journal.pauseOrResumeTrip(at: startTime.addingTimeInterval(150))
+    #expect(try progress(950) == 0.25)
+    journal.pauseOrResumeTrip(at: startTime.addingTimeInterval(1000))
+    #expect(try progress(1150) == 0.5)
+    journal.changeTripTarget(1200, on: route, at: startTime.addingTimeInterval(1150))
+    #expect(try progress(1150) == 0.25)
+    #expect(try progress(2050) == 1)
+    #expect(try progress(3500) == 1)
+}
+
+@Test func untimedProgressUsesRoadDistanceIncludingThePreviousDrive() throws {
+    let route = try #require(JourneyCatalog.load().first { $0.info.id == "pch-v1" })
+    var journal = Journal()
+    journal.beginTrip(task: "", target: 600, on: route, at: startTime)
+    let parked = startTime.addingTimeInterval(300)
+    journal.parkTrip(on: route, at: parked)
+    journal.leaveTripReview()
+    journal.beginTrip(task: "", target: nil, on: route, at: parked)
+    let session = try #require(journal.expedition?.session)
+    #expect(session.focusProgress(on: route, at: parked) == route.totalMeters(at: 300) / route.road.meters)
+    #expect(session.focusProgress(on: route, at: parked.addingTimeInterval(route.road.drivingSeconds)) == 1)
+}
+
 @Test func newTimerCanStartWithoutSelectingARoad() throws {
     let routes = try JourneyCatalog.load()
     var journal = Journal()
