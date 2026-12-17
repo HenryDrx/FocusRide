@@ -18,7 +18,9 @@ Click the location arrow to follow your car or the map button to zoom back out. 
 
 Press Space to pause or resume. Running time includes sleep and time away. A paused session stays paused across restarts. The clock keeps counting overtime until you click **Finish**. Your time and distance go into the logbook. Click **Done** to return to the timer.
 
-The floating timer appears when you switch apps, minimize the dashboard or close it. It gets out of the way when you return to the dashboard. Hover for controls or click the task to reopen the dashboard. **Hide** hides it for this session. **Menu bar only** keeps it hidden across sessions.
+The floating timer appears when you switch apps, minimize the dashboard or close it. Drag the right-hand icon to move it. Hover over the bar or click the clock to reveal **Pause** or **Resume**. Focus journeys also have a **Finish focus** button. Click the task or road to reopen the dashboard.
+
+**More** shows the full trip details and **Open FocusRide**. Choose **Hide** for this session or **Menu bar only** to keep the bar hidden across sessions.
 
 The waveform button opens sounds, car colors and weather for your virtual location. The book opens your sessions, journey map and postcards.
 
