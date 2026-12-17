@@ -239,9 +239,20 @@ import MapKit
     }
 
     func ignite(on route: USRoadTrip, pace: Double, saved: SavedJourney?) {
-        guard departure.step == .cockpit, !journal.manualRideActive, !showingAmbient else { return }
-        let draft = departure
+        guard !journal.manualRideActive, !showingAmbient, !journal.showingArrival,
+              journal.expedition?.reviewing != true else { return }
         let apps = Set(reminderApps.keys)
+        let draft: FocusDeparture
+        switch departure.step {
+        case .duration:
+            guard let ready = departure.quickStartDraft(hasReminderApps: !apps.isEmpty) else {
+                departure.confirmTime() // Hyperfocus still needs an app selection.
+                return
+            }
+            draft = ready
+        case .mode: return
+        case .cockpit: draft = departure
+        }
         now = Date()
         commit { $0.startFocus(draft, on: route, at: now, reminderApps: apps, pace: pace, saved: saved) }
         guard session != nil else { return }

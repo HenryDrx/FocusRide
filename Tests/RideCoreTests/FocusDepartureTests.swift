@@ -4,6 +4,44 @@ import Testing
 
 private let start = Date(timeIntervalSince1970: 10_000)
 
+@Test func quickStartUsesDisplayedRoadAndResumesItsSavedPosition() throws {
+    let routes = try JourneyCatalog.load()
+    var log = Journal()
+    let road = try #require(log.focusRoute(in: routes))
+    let draft = FocusDeparture()
+    let ready = try #require(draft.quickStartDraft(hasReminderApps: false))
+    #expect(draft.step == .duration)
+    log.startFocus(ready, on: road, at: start, reminderApps: [])
+    let session = try #require(log.expedition?.session)
+    #expect(session.routeID == "pch-v1" && session.startPosition == 0)
+    #expect(session.target == 1500 && session.runningSince == start)
+    log.startFocus(ready, on: road, at: start.addingTimeInterval(1), reminderApps: [])
+    #expect(log.expedition?.session == session)
+
+    log.parkTrip(on: road, at: start.addingTimeInterval(300))
+    log.leaveTripReview()
+    log = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(log))
+    let displayed = try #require(log.focusRoute(in: routes))
+    let next = try #require(FocusDeparture(minutes: 45).quickStartDraft(hasReminderApps: false))
+    log.startFocus(next, on: displayed, at: start.addingTimeInterval(600), reminderApps: [])
+    let resumed = try #require(log.expedition?.session)
+    #expect(resumed.routeID == session.routeID && resumed.startPosition == 300)
+    #expect(resumed.target == 2700 && resumed.id != session.id)
+}
+
+@Test func quickStartRespectsHyperfocusSetupAndKeepsTheTask() throws {
+    var draft = FocusDeparture(minutes: nil, mode: .hyperfocus)
+    draft.task = "Write"
+    #expect(draft.quickStartDraft(hasReminderApps: false) == nil)
+    let ready = try #require(draft.quickStartDraft(hasReminderApps: true))
+    #expect(ready.mode == .hyperfocus && ready.task == "Write" && ready.target == nil)
+    draft.confirmTime()
+    #expect(draft.quickStartDraft(hasReminderApps: true) == nil)
+    draft.getIn(hasReminderApps: true)
+    #expect(draft == ready)
+    #expect(draft.quickStartDraft(hasReminderApps: true) == nil)
+}
+
 @Test func noTimerUntilIgnitionAndOnlyOneSession() throws {
     let road = try USRoadTrip()
     var draft = FocusDeparture(minutes: 45)

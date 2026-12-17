@@ -137,7 +137,7 @@ private struct TripDashboard: View {
         ZStack {
             if !ambient {
                 FocusTimer(model: model, route: route, review: review, layout: layout, editing: $editing,
-                           chooseApps: { reminders = true })
+                           start: start, chooseApps: { reminders = true })
                     .environment(\.colorScheme, .dark)
                     .padding(.leading, layout.inset)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -302,6 +302,7 @@ private struct TripDashboard: View {
     }
 
     private func start() {
+        guard planning, !freeDrive, !editing, !ambience, !browse, !reminders, !book, explore == nil else { return }
         model.ignite(on: route, pace: pace, saved: saved)
         if session != nil {
             preview = false

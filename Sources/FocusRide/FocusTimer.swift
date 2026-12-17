@@ -21,6 +21,7 @@ struct FocusTimer: View {
     let review: TripEntry?
     let layout: DriveLayout
     @Binding var editing: Bool
+    let start: () -> Void
     let chooseApps: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var session: TripSession? { model.session }
@@ -51,13 +52,15 @@ struct FocusTimer: View {
                 .padding(.bottom, compact ? 11 : 21)
             TimeRuler(minutes: model.departure.minutes) { model.departure.setDuration($0) }
                 .padding(.horizontal, -7)
-            Button { model.departure.confirmTime() } label: {
-                HStack(spacing: 26) {
-                    Text("Continue")
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
-                }
-            }.buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
-                .padding(.top, compact ? 26 : 36)
+            HStack(spacing: compact ? 14 : 20) {
+                Button(model.journal.departure(on: route) > 0 ? "Continue journey" : "Start focus", action: start)
+                    .buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
+                    .disabled(editing)
+                Button("Customize") { model.departure.confirmTime() }
+                    .buttonStyle(.plain).font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(DriveInk.light)
+            }
+            .padding(.top, compact ? 26 : 36)
             if let daily = model.journal.currentDaily, daily.livePaused == false {
                 Text("Ambient pauses while you focus.").font(.callout)
                     .foregroundStyle(DriveInk.secondary).padding(.top, 12)

@@ -31,6 +31,15 @@ public struct FocusDeparture: Equatable {
         step = .cockpit
     }
 
+    /// Run the same setup checks without presenting the intermediate screens.
+    public func quickStartDraft(hasReminderApps: Bool) -> FocusDeparture? {
+        guard step == .duration else { return nil }
+        var draft = self
+        draft.confirmTime()
+        draft.getIn(hasReminderApps: hasReminderApps)
+        return draft.step == .cockpit ? draft : nil
+    }
+
     public mutating func back() {
         switch step {
         case .duration: break
