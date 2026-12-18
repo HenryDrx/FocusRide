@@ -304,27 +304,28 @@ private final class TimerHost: NSHostingView<TimerPill> {
 }
 
 extension RideModel {
-    func floatingCaption(page: Int, reminder: Bool) -> String {
+    func floatingPair(page: Int, reminder: Bool) -> (value: String, label: String) {
         if let session {
-            if reminder { return session.task.isEmpty ? "Back to focus?" : "Return to " + session.task }
-            guard let route = tripRoute else { return session.task.isEmpty ? "FocusRide" : session.task }
-            let index = session.task.isEmpty ? 1 + page % 2 : page % 3
-            switch index {
-            case 0: return session.task
-            case 1: return route.info.name.isEmpty ? "FocusRide" : route.info.name
-            default:
-                let distance = miles(session.drivenMeters(on: route, at: now))
-                guard route.info.mode == .endurance else { return distance + " driven" }
-                let lap = Int(session.position(on: route, at: now) / route.road.drivingSeconds) + 1
-                return distance + " · Lap \(lap)"
+            let clock = tripClock(session, at: now)
+            if reminder { return (clock, session.task.isEmpty ? "Back to focus?" : "Return to " + session.task) }
+            guard let route = tripRoute else { return (clock, session.task.isEmpty ? "FocusRide" : session.task) }
+            let leg = JourneyReading(session, on: route, at: now)
+            let road = route.info.name.isEmpty ? "FocusRide" : route.info.name
+            switch page % (leg.eta == nil ? 2 : 3) {
+            case 1:
+                let name = leg.lap.map { "Lap \($0) · " + road } ?? road
+                return (miles(session.drivenMeters(on: route, at: now)), name)
+            case 2:
+                if let eta = leg.eta, let next = leg.next { return (eta, "To " + next) }
+            default: break
             }
+            return (clock, session.task.isEmpty ? road : session.task)
         }
-        guard let drive = journal.active else { return "FocusRide" }
-        if page.isMultiple(of: 2) {
-            let name = drive.road.destination.name
-            return name.isEmpty ? "Free drive" : "To " + name
-        }
-        return miles(drive.road.meters * drive.fraction(at: now)) + " driven"
+        guard let drive = journal.active else { return ("", "FocusRide") }
+        let destination = drive.road.destination.name
+        let value = page.isMultiple(of: 2) ? clockText(drive.countdownReading(at: now))
+            : miles(drive.road.meters * drive.fraction(at: now))
+        return (value, destination.isEmpty ? "Free drive" : "To " + destination)
     }
 }
 
@@ -339,24 +340,21 @@ private struct TimerPill: View {
         if let session { return session.target.map { min(1, session.elapsed(at: model.now) / $0) } }
         return drive?.fraction(at: model.now)
     }
-    private var clock: String {
-        session.map { tripClock($0, at: model.now) } ?? clockText(drive?.countdownReading(at: model.now) ?? 0)
-    }
-
     var body: some View {
+        let pair = model.floatingPair(page: controls.page, reminder: model.reminderVisible)
         HStack(spacing: 0) {
             Button(action: controls.toggle) {
-                Text(clock)
+                Text(pair.value)
                     .font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
                     .frame(width: PillLayout.clockWidth, height: 34).contentShape(Rectangle())
             }
             .accessibilityLabel(controls.expanded ? "Hide timer controls" : "Show timer controls")
-            .accessibilityValue(paused ? "Paused, " + clock : clock)
+            .accessibilityValue(paused ? "Paused, " + pair.value : pair.value)
             Rectangle().fill(.secondary.opacity(0.35)).frame(width: 1, height: 15)
             Button { model.openDashboard?() } label: {
                 ZStack(alignment: .leading) {
-                    Text(model.floatingCaption(page: controls.page, reminder: model.reminderVisible))
+                    Text(pair.label)
                         .lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(model.reminderVisible ? Color.orange : Color.primary)
                         .id(controls.page)

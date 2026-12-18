@@ -16,6 +16,8 @@ The line beneath the clock shows your progress toward the time you chose. Withou
 
 Click the road name or press Shift-Command-R to choose a road before starting. Use the separate map or photo button (Shift-Command-M) to switch between the route map and the travel print. During focus, click the road name or the map button to open the map. The whole route stays visible, with the planned session in orange. For a short drive on a long route such as the American circuit, a close-up shows the same stretch in detail. On racing circuits, a full lap colors the whole track and a brighter line shows any extra distance. Untimed drives have no predicted finish. The finish map uses the distance you actually drove.
 
+Use **Edit duration** beside the clock to shorten or extend a running session, or choose **No time limit**. The small route outline shows the current leg or lap from the saved road geometry. The red dot marks your position and the dark dot marks your next stop. Arrival estimates use your current pace. While paused, the estimate shows minutes of driving left.
+
 The travel print moves gently while you focus. The illustrated car follows a short bend in the picture. The map shows your actual journey progress. Use the motion button next to the map to hold the print still without pausing focus. The print also stops when you pause or use Reduce Motion in macOS.
 
 Click the location arrow to follow your car or the map button to zoom back out. **Back to timer** returns to the quiet screen.
@@ -24,7 +26,7 @@ Press Space to pause or resume. Running time includes sleep and time away. A pau
 
 The floating timer appears above the Dock when you switch apps, minimize the dashboard or close it. Drag anywhere except the action buttons to move it. Each time it reappears, it returns to the bottom center of the screen under the pointer.
 
-Every ten seconds the title cycles through your task (if any), road or circuit, and distance driven this session. Hovering, dragging, pausing or receiving a focus reminder holds the rotation. Click the title to reopen the dashboard. Hover over the bar or click the clock to reveal **Pause** or **Resume**. Focus journeys also have a **Finish focus** button.
+Every ten seconds the bar pairs the timer with your task or road, miles driven this session with the road or lap, then the estimated arrival time with the next stop when available. Free drive alternates time and distance alongside your destination. Hovering, dragging, pausing or receiving a focus reminder holds the rotation. Click the title to reopen the dashboard. Hover over the bar or click the clock to reveal **Pause** or **Resume**. Focus journeys also have a **Finish focus** button.
 
 **More** shows the full trip details and **Open FocusRide**. Choose **Hide** for this session or **Menu bar only** to keep the bar hidden across sessions.
 
