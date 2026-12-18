@@ -14,7 +14,8 @@ struct PostcardAlbum: View {
     var body: some View {
         if cards.isEmpty {
             ContentUnavailableView("Your first postcard", systemImage: "photo.on.rectangle.angled",
-                description: Text("Drive past a photographed stop to collect it. Willis Tower is just down the road from the start of Route 66."))
+                description: Text("Drive past a photographed stop to collect it. Willis Tower is near the start of Route 66."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 14) {
@@ -27,9 +28,9 @@ struct PostcardAlbum: View {
                                             .frame(width: geo.size.width, height: 130).clipped()
                                     }.frame(height: 130)
                                 }
-                                Text(card.place.name).font(serif(20)).lineLimit(1)
-                                Text(card.date.formatted(date: .abbreviated, time: .omitted)).font(.caption.monospaced()).foregroundStyle(Ink.muted)
-                            }.padding(10).background(.white, in: RoundedRectangle(cornerRadius: 4))
+                                Text(card.place.name).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                                Text(card.date.formatted(date: .abbreviated, time: .omitted)).font(.system(size: 13)).foregroundStyle(AtlasInk.muted)
+                            }.padding(7).background(.white.opacity(0.74))
                         }.buttonStyle(.plain).help("Explore " + card.place.name)
                     }
                 }.padding(.horizontal, 3)

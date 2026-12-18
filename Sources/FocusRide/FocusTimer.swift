@@ -24,6 +24,7 @@ struct FocusTimer: View {
     @Binding var editing: Bool
     let showingMap: Bool
     let toggleMap: () -> Void
+    let changeRoad: () -> Void
     let explore: (Place) -> Void
     let start: () -> Void
     let chooseApps: () -> Void
@@ -54,21 +55,45 @@ struct FocusTimer: View {
             .font(.system(size: 26, weight: .medium)).tracking(-0.62)
             .multilineTextAlignment(.leading).lineLimit(2)
             .minimumScaleFactor(0.84).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
         if session != nil {
             title
         } else {
             let hint = showingMap ? "Show travel print" : "Show route map"
-            Button(action: toggleMap) {
-                HStack(alignment: .center, spacing: 7) {
-                    title
-                    Image(systemName: showingMap ? "photo" : "map")
-                        .font(.system(size: 17, weight: .medium)).foregroundStyle(AtlasInk.cypress)
-                        .frame(width: 34, height: 36)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).help(hint)
-                .accessibilityLabel(route.info.name + ", " + hint)
+            if review == nil && model.departure.step == .duration {
+                HStack(spacing: 8) {
+                    Button(action: changeRoad) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            title
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(AtlasInk.muted)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help("Change road")
+                    .accessibilityLabel("Change road, " + route.info.name)
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    Button(action: toggleMap) { mapIcon }
+                        .buttonStyle(.plain).help(hint).accessibilityLabel(hint)
+                        .keyboardShortcut("m", modifiers: [.command, .shift])
+                }
+            } else {
+                Button(action: toggleMap) {
+                    HStack(spacing: 7) {
+                        title.frame(maxWidth: .infinity, alignment: .leading)
+                        mapIcon
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).help(hint)
+                    .accessibilityLabel(route.info.name + ", " + hint)
+            }
         }
+    }
+
+    private var mapIcon: some View {
+        Image(systemName: showingMap ? "photo" : "map")
+            .font(.system(size: 17, weight: .medium)).foregroundStyle(AtlasInk.cypress)
+            .frame(width: 36, height: 36).contentShape(Rectangle())
     }
 
     private var itinerary: some View {

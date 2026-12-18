@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import RideCore
 
 /// Inks shared by the paper controls and their night-time counterparts.
@@ -6,6 +7,8 @@ enum AtlasInk {
     static let paper = Color(red: 245/255, green: 242/255, blue: 233/255)
     static let ink = Color(red: 32/255, green: 46/255, blue: 51/255)
     static let cypress = Color(red: 48/255, green: 77/255, blue: 67/255)
+    static let wash = Color(red: 221/255, green: 231/255, blue: 228/255)
+    static let rule = ink.opacity(0.15)
     static let ocean = Color(red: 85/255, green: 125/255, blue: 137/255)
     static let vermilion = Color(red: 184/255, green: 68/255, blue: 48/255)
     static let muted = Color(red: 79/255, green: 99/255, blue: 101/255)
@@ -25,27 +28,48 @@ struct AtlasLayout {
     var mapInsets: NSEdgeInsets { NSEdgeInsets(top: 86, left: 48, bottom: 80, right: 56) }
 }
 
-/// Only the visible prints are decoded. There is no tint on the illustration.
+/// Full-bleed artwork and small, independently cached crops for the road picker.
 struct AtlasPrint: View {
     let route: RouteInfo
+    var thumbnail = false
 
-    private static let images: NSCache<NSString, NSImage> = {
+    // Scrolling the road list must not evict the print on the dashboard or
+    // repeatedly decode full-size originals when a session ticks.
+    private static let prints = imageCache(limit: 3)
+    private static let thumbnails = imageCache(limit: 16)
+
+    private static func imageCache(limit: Int) -> NSCache<NSString, NSImage> {
         let cache = NSCache<NSString, NSImage>()
-        cache.countLimit = 3
+        cache.countLimit = limit
         return cache
-    }()
+    }
 
     private var artwork: NSImage? {
+        let cache = thumbnail ? Self.thumbnails : Self.prints
         let stem = route.id.components(separatedBy: "-v").first
-        for key in [route.resource, stem, "pch"].compactMap({ $0 }) {
-            if let image = Self.images.object(forKey: key as NSString) { return image }
-            if let url = JourneyCatalog.asset("Atlas-" + key, extension: "png"),
-               let image = NSImage(contentsOf: url) {
-                Self.images.setObject(image, forKey: key as NSString)
+        let key = (route.resource ?? stem ?? "custom") as NSString
+        if let image = cache.object(forKey: key) { return image }
+
+        for name in [route.resource, stem, "custom"].compactMap({ $0 }) {
+            guard let url = JourneyCatalog.asset("Atlas-" + name, extension: "png") else { continue }
+            let image = thumbnail ? Self.thumbnail(at: url) : NSImage(contentsOf: url)
+            if let image {
+                cache.setObject(image, forKey: key)
                 return image
             }
         }
         return nil
+    }
+
+    private static func thumbnail(at url: URL) -> NSImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 300,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: cg, size: .zero)
     }
 
     var body: some View {

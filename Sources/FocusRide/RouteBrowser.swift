@@ -10,57 +10,77 @@ struct RouteBrowser: View {
     @State private var connection: RouteInfo?
     @State private var custom = false
 
+    @FocusState private var focusedRoad: String?
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Roads").font(.title2.weight(.semibold))
+            HStack(spacing: 18) {
+                Text("Change road").font(.system(size: 23, weight: .semibold))
                 Spacer()
                 Button("Custom destination…") { custom = true }
+                    .buttonStyle(.plain).foregroundStyle(AtlasInk.cypress)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }.padding(20)
-            Divider()
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(model.catalog, id: \.info.id) { road in
-                        row(road)
-                    }
-                }.padding(12)
             }
-        }.frame(width: 510, height: 452)
-            .sheet(item: $connection) { info in
-                if let route = model.journey(info.id) {
-                    ConnectionSheet(model: model, route: route, custom: false, choose: selectCustom)
+            .padding(.horizontal, 24).frame(height: 68)
+            Rectangle().fill(AtlasInk.rule).frame(height: 1)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(model.catalog, id: \.info.id) { road in
+                            row(road).id(road.info.id)
+                        }
+                    }.padding(12)
+                }
+                .onAppear { proxy.scrollTo(current.info.id, anchor: .center) }
+                .onMoveCommand { direction in
+                    guard direction == .up || direction == .down, !model.catalog.isEmpty else { return }
+                    let id = focusedRoad ?? current.info.id
+                    let index = model.catalog.firstIndex { $0.info.id == id } ?? 0
+                    let step = direction == .up ? -1 : 1
+                    let next = model.catalog[min(model.catalog.count - 1, max(0, index + step))].info.id
+                    focusedRoad = next
+                    proxy.scrollTo(next)
                 }
             }
-            .sheet(isPresented: $custom) {
-                ConnectionSheet(model: model, route: current, custom: true, choose: selectCustom)
+        }
+        .frame(width: 548, height: 464)
+        .background(AtlasInk.paper).foregroundStyle(AtlasInk.ink).tint(AtlasInk.cypress)
+        .sheet(item: $connection) { info in
+            if let route = model.journey(info.id) {
+                ConnectionSheet(model: model, route: route, custom: false, choose: selectCustom)
             }
+        }
+        .sheet(isPresented: $custom) {
+            ConnectionSheet(model: model, route: current, custom: true, choose: selectCustom)
+        }
     }
 
     private func row(_ route: USRoadTrip) -> some View {
         let selected = route.info.id == current.info.id
         let parked = model.journal.departure(on: route)
         return HStack(spacing: 12) {
-            Button {
-                choose(route, nil)
-            } label: {
-                HStack(spacing: 12) {
-                    if let resource = route.info.resource, let url = JourneyCatalog.asset(resource, extension: "jpg"),
-                       let image = NSImage(contentsOf: url) {
-                        Image(nsImage: image).resizable().scaledToFill().frame(width: 68, height: 46)
-                            .clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
-                    } else {
-                        Image(systemName: "road.lanes").font(.title2).frame(width: 68, height: 46)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(route.info.name).font(.headline)
+            Button { choose(route, nil) } label: {
+                HStack(spacing: 15) {
+                    AtlasPrint(route: route.info, thumbnail: true)
+                        .frame(width: 88, height: 54)
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(route.info.name).font(.system(size: 16, weight: .medium))
                         Text(route.info.region + (parked > 0 ? " · In progress" : ""))
-                            .font(.callout).foregroundStyle(Ink.muted)
-                    }.lineLimit(1)
-                    Spacer()
-                    if selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Ink.blue) }
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                            .font(.system(size: 13)).foregroundStyle(AtlasInk.muted)
+                    }.lineLimit(1).minimumScaleFactor(0.9)
+                    Spacer(minLength: 4)
+                    if selected {
+                        Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(AtlasInk.cypress).accessibilityHidden(true)
+                    }
+                }
+                .padding(.vertical, 12).padding(.leading, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focused($focusedRoad, equals: route.info.id)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             Menu {
                 if let approach = model.pendingApproach(to: route) {
                     Button("Resume approach") { choose(approach, nil) }
@@ -70,10 +90,19 @@ struct RouteBrowser: View {
                     Link(route.info.credit ?? "Photo credit", destination: url)
                 }
             } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 30, height: 32)
+                Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
+                    .frame(width: 34, height: 34).contentShape(Rectangle())
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("More about " + route.info.name)
-        }.padding(9).background(selected ? Ink.pale : .clear, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .padding(.trailing, 10)
+        .background(selected ? AtlasInk.wash : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .bottom) {
+            if !selected {
+                Rectangle().fill(AtlasInk.rule).frame(height: 0.5).padding(.leading, 115)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func selectCustom(_ saved: SavedJourney) {

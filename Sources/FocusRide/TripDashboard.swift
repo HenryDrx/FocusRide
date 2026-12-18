@@ -128,7 +128,7 @@ private struct TripDashboard: View {
                            editing: $editing, showingMap: showingMap, toggleMap: {
                                preview.toggle()
                                follow = false
-                           }, explore: { explore = $0 }, start: start, chooseApps: { reminders = true })
+                           }, changeRoad: { browse = true }, explore: { explore = $0 }, start: start, chooseApps: { reminders = true })
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 storageNotice
             }
@@ -182,7 +182,8 @@ private struct TripDashboard: View {
         }
         .sheet(isPresented: $browse) {
             RouteBrowser(model: model, current: route) { road, custom in
-                preview = true
+                // Only new destinations and saved approaches need a map preview.
+                if custom != nil || road.info.leadsTo != nil { preview = true }
                 selected = road
                 saved = custom
                 follow = false
@@ -285,50 +286,56 @@ private struct TripBook: View {
     @Environment(\.dismiss) private var dismiss
     @State private var place: Place?
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
-                VStack(alignment: .leading) {
-                    Kicker("FocusRide")
-                    Text("Road trip logbook").font(serif(32))
-                }
+                Text("Logbook").font(.system(size: 23, weight: .semibold))
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            if let history {
-                HStack {
-                    let delta = liveChange(since: history)
+            if let history, !history.entries.isEmpty {
+                let delta = liveChange(since: history)
+                HStack(spacing: 15) {
                     Text(clockText(Int(history.seconds + delta.seconds)) + " recorded")
                     Text(miles(history.meters + delta.meters))
-                    Text("\(history.visited.count) places · \(history.laps) laps")
-                    Spacer()
-                }.font(.caption).monospacedDigit()
+                    Text("\(history.visited.count) " + (history.visited.count == 1 ? "place" : "places"))
+                    Text("\(history.laps) " + (history.laps == 1 ? "lap" : "laps"))
+                }
+                .monospacedDigit().foregroundStyle(AtlasInk.muted)
+                .accessibilityElement(children: .combine).padding(.top, 8)
             }
             Picker("Logbook view", selection: $page) {
                 ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden()
+            }
+            .pickerStyle(.segmented).labelsHidden().controlSize(.large)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 16)
             if page == .map, let history { TravelMap(lines: history.lines).id(history.meters) }
             else if page == .album, let history { PostcardAlbum(cards: history.postcards, selected: $place) }
             else if history?.entries.isEmpty == true {
-                Text("Your first entry appears when you park.").foregroundStyle(.secondary)
-                Spacer()
+                Text("Your first entry appears when you park.")
+                    .font(.system(size: 15)).foregroundStyle(AtlasInk.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(history?.entries ?? []) { entry in
-                            historyCard(entry)
+                            historyRow(entry)
                         }
                     }
                 }
             }
-        }.padding(22).frame(width: 590, height: 460).background(Ink.paper)
-            .onAppear { history = TravelHistory(model) }
-            // Snapshot trails and postcards when opening a page. Rebuilding the
-            // entire atlas for every live second would also reset the map zoom.
-            .onChange(of: page) { _,_ in history = TravelHistory(model) }
-            .onChange(of: model.journal.currentDaily?.id) { _,_ in history = TravelHistory(model) }
-            .onChange(of: model.journal.expedition?.entries.count) { _,_ in history = TravelHistory(model) }
-            .onChange(of: model.journal.visits.count) { _,_ in history = TravelHistory(model) }
-            .sheet(item: $place) { ExploreStop(place: $0) }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 24).padding(.vertical, 20)
+        .frame(width: 590, height: 460)
+        .foregroundStyle(AtlasInk.ink).background(AtlasInk.paper).tint(AtlasInk.cypress)
+        .onAppear { history = TravelHistory(model) }
+        // Snapshot trails and postcards when opening a page. Rebuilding the
+        // entire atlas for every live second would also reset the map zoom.
+        .onChange(of: page) { _,_ in history = TravelHistory(model) }
+        .onChange(of: model.journal.currentDaily?.id) { _,_ in history = TravelHistory(model) }
+        .onChange(of: model.journal.expedition?.entries.count) { _,_ in history = TravelHistory(model) }
+        .onChange(of: model.journal.visits.count) { _,_ in history = TravelHistory(model) }
+        .sheet(item: $place) { ExploreStop(place: $0) }
     }
 
     private func liveChange(since history: TravelHistory) -> (seconds: Double, meters: Double) {
@@ -338,33 +345,63 @@ private struct TripBook: View {
                 route.totalMeters(at: live.position) - route.totalMeters(at: saved.position))
     }
 
-    @ViewBuilder private func historyCard(_ item: TravelHistory.Entry) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func heading(_ title: String, mode: String, date: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(mode).fontWeight(.medium).foregroundStyle(AtlasInk.cypress)
+                Spacer()
+                Text(date).foregroundStyle(AtlasInk.muted)
+            }
+            Text(title).font(.system(size: 17, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func historyRow(_ item: TravelHistory.Entry) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Rectangle().fill(AtlasInk.rule).frame(height: 0.5).padding(.bottom, 8)
             switch item {
             case .daily(let saved):
                 let daily = model.journal.currentDaily.flatMap { $0.id == saved.id ? $0 : nil } ?? saved
                 if let route = model.journey(daily.routeID) {
-                    Kicker("Ambient · " + daily.day.start.formatted(date: .abbreviated, time: .omitted)
-                           + (daily.closedAt == nil ? " · In progress" : ""))
-                    Text(daily.destination.name).font(serif(21))
+                    heading(daily.destination.name, mode: daily.closedAt == nil ? "Ambient · In progress" : "Ambient",
+                            date: daily.day.start.formatted(date: .abbreviated, time: .omitted))
                     Text(clockText(Int(daily.workSeconds)) + " recorded · " + route.info.name + " · " + miles(route.totalMeters(at: daily.position) - route.totalMeters(at: daily.startPosition)))
+                        .foregroundStyle(AtlasInk.muted)
                     stops(on: route, from: daily.startPosition, through: daily.position)
                 }
             case .session(let entry):
                 if let route = model.journey(entry.routeID) {
-                    Kicker((entry.hyperfocus == true ? "Hyperfocus · " : "Focus · ") + entry.parked.formatted(date: .abbreviated, time: .shortened))
-                    Text(entry.task.isEmpty ? route.info.name : entry.task).font(serif(21))
-                    Text(clockText(Int(entry.focusSeconds)) + " focused · " + (entry.target.map { "\(Int($0 / 60)) min target" } ?? "No time limit"))
-                    Text(route.info.name + " · " + miles(route.totalMeters(at: entry.endPosition) - route.totalMeters(at: entry.startPosition))).font(.caption)
+                    heading(entry.task.isEmpty ? route.info.name : entry.task,
+                            mode: entry.hyperfocus == true ? "Hyperfocus" : "Focus",
+                            date: entry.parked.formatted(date: .abbreviated, time: .shortened))
+                    let target = entry.target.map { "\(Int($0 / 60)) min target" } ?? "No time limit"
+                    let road = entry.task.isEmpty ? "" : route.info.name + " · "
+                    Text(clockText(Int(entry.focusSeconds)) + " focused · " + target)
+                    Text(road + miles(entry.drivenMeters(on: route))).foregroundStyle(AtlasInk.muted)
                     stops(on: route, from: entry.startPosition, through: entry.endPosition)
                 }
             case .free(let visit):
-                Kicker("Free drive · " + visit.arrived.formatted(date: .abbreviated, time: .shortened))
-                Text(visit.destination.name).font(serif(21))
+                heading(visit.destination.name, mode: "Free drive",
+                        date: visit.arrived.formatted(date: .abbreviated, time: .shortened))
                 Text(clockText(Int(visit.focusSeconds)) + " focused · " + miles(visit.meters))
-                Button("Explore destination") { place = visit.destination }
+                    .foregroundStyle(AtlasInk.muted)
+                Button("Explore destination", systemImage: "mappin.and.ellipse") { place = visit.destination }
             }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding().atlasCard()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 14).padding(.trailing, 8)
+        .buttonStyle(StopButton())
+    }
+
+    private struct StopButton: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(AtlasInk.cypress)
+                .frame(minHeight: 26).contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.7 : 1)
+        }
     }
 
     @ViewBuilder private func stops(on route: USRoadTrip, from start: Double, through end: Double) -> some View {
