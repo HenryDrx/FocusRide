@@ -22,6 +22,28 @@ final class PrintPlayback: ObservableObject {
     fileprivate var sessionID: UUID?
     fileprivate var held: TimeInterval?
     fileprivate var offset: TimeInterval = 0
+
+    // Anchor the mileage at a resize, then continue at the same screen
+    // speed. Keep this on the dashboard so the map can replace the view.
+    private var scale: CGFloat = 0
+    private var origin: TimeInterval = 0
+    private var mileage: CGFloat = 0
+
+    fileprivate func resetTravel() {
+        scale = 0
+        origin = 0
+        mileage = 0
+    }
+
+    fileprivate func travel(at time: TimeInterval, scale newScale: CGFloat) -> CGFloat {
+        guard newScale > 0 else { return mileage }
+        if scale > 0, scale != newScale {
+            mileage += CGFloat(time - origin) * RoadScene.pointsPerSecond / scale
+            origin = time
+        }
+        scale = newScale
+        return mileage + CGFloat(time - origin) * RoadScene.pointsPerSecond / scale
+    }
 }
 
 struct LivingPrint: NSViewRepresentable {
@@ -43,7 +65,7 @@ struct LivingPrint: NSViewRepresentable {
     static func dismantleNSView(_ view: RoadWindow, coordinator: ()) { view.stop() }
 }
 
-/// Only the two small regions that move are invalidated. This view has no
+/// Only the moving regions are invalidated. This view has no
 /// published state, so drawing a frame cannot refresh the clock or any menu.
 final class RoadWindow: NSView {
     override var isFlipped: Bool { true }
@@ -69,6 +91,7 @@ final class RoadWindow: NSView {
         if playback.sessionID != clock.sessionID {
             playback.sessionID = clock.sessionID
             playback.offset = 0
+            playback.resetTravel()
             playback.held = nil
         }
         if still && playback.held == nil {
@@ -136,16 +159,20 @@ final class RoadWindow: NSView {
         let before = seconds
         seconds = max(0, clock.elapsed(Date()) - playback.offset)
         let placement = plate.placement(in: bounds.size)
-        let old = plate.carFrame.applying(plate.scene.pose(at: before))
-        let new = plate.carFrame.applying(plate.scene.pose(at: seconds))
-        for rect in [old.union(new), plate.scene.region] {
+        let old = plate.scene.car(at: playback.travel(at: before, scale: placement.a))
+        let new = plate.scene.car(at: playback.travel(at: seconds, scale: placement.a))
+        func dirty(_ rect: CGRect) {
             setNeedsDisplay(rect.applying(placement).insetBy(dx: -2, dy: -2).integral)
         }
+        if old.opacity > 0 { dirty(plate.carFrame.applying(old.transform)) }
+        if new.opacity > 0 { dirty(plate.carFrame.applying(new.transform)) }
+        dirty(plate.scene.region)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext, let plate else { return }
-        plate.draw(in: context, size: bounds.size, seconds: seconds)
+        let distance = playback.travel(at: seconds, scale: plate.placement(in: bounds.size).a)
+        plate.draw(in: context, size: bounds.size, seconds: seconds, travel: distance)
     }
 }
 
@@ -155,6 +182,7 @@ final class PrintPlate {
     let scene: RoadScene
     let carFrame: CGRect
     private let paper, car: CGImage
+    private let sail: CGImage?
     private let canvas: CGRect
     private static let cache: NSCache<NSString, PrintPlate> = {
         let cache = NSCache<NSString, PrintPlate>()
@@ -219,11 +247,46 @@ final class PrintPlate {
         } else {
             Self.continueRoad(on: backing, along: scene.roadSlope, under: cut, in: frame)
         }
+        sail = scene.detail == .lake ? Self.liftSail(from: backing) : nil
         guard let clean = backing.makeImage() else { return nil }
         canvas = full
         paper = clean
         car = vehicle
         carFrame = frame
+    }
+
+
+    // Lift the ivory sail, its hull and reflected ink as one transparent
+    // layer. Sample open water on the same scanline behind the boat. Only
+    // the lake print needs this treatment, once when the print is loaded.
+    private static let sailFrame = CGRect(x: 92, y: 767, width: 101, height: 162)
+    private static func liftSail(from ctx: CGContext) -> CGImage? {
+        let rect = sailFrame, w = Int(rect.width), h = Int(rect.height)
+        guard ctx.width >= Int(rect.maxX), ctx.height >= Int(rect.maxY),
+              let buffer = bitmap(w, h),
+              let lake = ctx.data?.assumingMemoryBound(to: UInt8.self),
+              let layer = buffer.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+
+        for y in 0..<h {
+            for x in 0..<w {
+                // The sail is narrower than the broken reflection.
+                if y < 68 && !(28...73).contains(x) { continue }
+                let source = (Int(rect.minY) + y) * ctx.bytesPerRow + (Int(rect.minX) + x) * 4
+                let dest = y * buffer.bytesPerRow + x * 4
+                let red = Int(lake[source])
+                guard red > 109 else { continue }
+                let alpha = min(255, (red - 109) * 3)
+                let water = source - 4 * 86
+                layer[dest + 3] = UInt8(alpha)
+                for c in 0..<3 {
+                    let base = Int(lake[water + c])
+                    let ink = Int(lake[source + c]) - base * (255 - alpha) / 255
+                    layer[dest + c] = UInt8(max(0, min(alpha, ink)))
+                    lake[source + c] = UInt8(base)
+                }
+            }
+        }
+        return buffer.makeImage()
     }
 
     // Scan parallel to the local verge. Continue the paper, fence or asphalt
@@ -304,17 +367,28 @@ final class PrintPlate {
         ctx.restoreGState()
     }
 
-    func draw(in ctx: CGContext, size: CGSize, seconds: TimeInterval) {
+    func draw(in ctx: CGContext, size: CGSize, seconds: TimeInterval, travel: CGFloat? = nil) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
         ctx.clip(to: CGRect(origin: .zero, size: size))
-        ctx.concatenate(placement(in: size))
+        guard size.width > 0, size.height > 0 else { return }
+        let placement = placement(in: size)
+        ctx.concatenate(placement)
         ctx.interpolationQuality = .high
         Self.drawImage(paper, in: canvas, on: ctx)
         if ctx.boundingBoxOfClipPath.intersects(scene.region) {
+            if let sail {
+                let t = CGFloat(seconds)
+                let frame = Self.sailFrame.offsetBy(dx: 29 * sin(0.039 * t), dy: 1.6 * sin(0.46 * t))
+                Self.drawImage(sail, in: frame, on: ctx)
+            }
             scene.drawAir(on: ctx, time: seconds)
         }
-        ctx.concatenate(scene.pose(at: seconds))
+        let distance = travel ?? CGFloat(seconds) * RoadScene.pointsPerSecond / placement.a
+        let pose = scene.car(at: distance)
+        guard pose.opacity > 0 else { return }
+        ctx.setAlpha(pose.opacity)
+        ctx.concatenate(pose.transform)
         Self.drawImage(car, in: carFrame, on: ctx)
     }
 }
