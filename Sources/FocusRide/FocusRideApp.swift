@@ -24,12 +24,12 @@ struct FocusRideApp: App {
                 if session.runningSince == nil { Label(time, systemImage: "pause.fill") }
                 else if model.reminderVisible { Label(time, systemImage: "arrow.uturn.left.circle.fill") }
                 else if session.isHyperfocus { Label(time, systemImage: "moon.fill") }
-                else { Label { Text(time) } icon: { CarMark.image } }
+                else { Label { Text(time) } icon: { BendMark.image } }
             } else if let drive = model.journal.active {
                 let time = clockText(drive.countdownReading(at: model.now))
                 if drive.runningSince == nil { Label(time, systemImage: "pause.fill") }
-                else { Label { Text(time) } icon: { CarMark.image } }
-            } else { CarMark.image.accessibilityLabel("FocusRide") }
+                else { Label { Text(time) } icon: { BendMark.image } }
+            } else { BendMark.image.accessibilityLabel("FocusRide") }
         }
     }
 }

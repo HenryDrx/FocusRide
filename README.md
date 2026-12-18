@@ -6,13 +6,13 @@ FocusRide is a native macOS focus timer built around real roads and racing circu
 
 A new logbook opens on the Pacific Coast Highway with 25 minutes ready. Click **Start focus** or press Return to start the timer immediately. If you’ve parked partway along the displayed road, **Continue journey** starts a new session from that spot. FocusRide remembers your duration and mode.
 
-Drag the ruler left to add minutes or right to subtract them. The orange line marks the selected minute. You can also scroll over the ruler or use the left and right arrow keys for five-minute steps. The ruler normally spans 5–120 minutes. Click the time for a preset, an exact duration of 1–1,440 minutes or **No time limit**.
+Drag the ruler left to add minutes or right to subtract them. The red line marks the selected minute. You can also scroll over the ruler or use the left and right arrow keys for five-minute steps. The ruler normally spans 5–120 minutes. Click the time for a preset, an exact duration of 1–1,440 minutes or **No time limit**.
 
 Choose **Customize** to switch between **Focus** and **Hyperfocus**, select apps for reminders or add a task. Then click **Get in** and **Start**.
 
 The live clock changes in five-second steps. The countdown rounds up, and untimed and overtime clocks round down. The **+** marks overtime. Free drive starts with the route’s estimated time. Progress, parking and the logbook use the actual time you focused.
 
-The orange car moves toward the flag as your focus time passes. In overtime it stays at the flag. Without a time limit, the car shows your position along the road or current lap. Click the time to change the total duration during a session.
+The line beneath the clock shows your progress toward the time you chose. Without a time limit, it tracks your position along the road or current lap. Click the time to change the total duration during a session.
 
 Click the road name to preview the map or open it while focusing. The whole route stays visible, with the planned session in orange. For a short drive on a long route such as the American circuit, a close-up shows the same stretch in detail. On racing circuits, a full lap colors the whole track and a brighter line shows any extra distance. Untimed drives have no predicted finish. The finish map uses the distance you actually drove.
 
@@ -33,7 +33,7 @@ The waveform button opens sounds, car colors and weather for your virtual locati
 The **…** menu holds the optional controls.
 
 - **Hyperfocus apps** lets you pick distracting apps. After 15 continuous seconds in a selected app during Hyperfocus, the floating timer and menu bar remind you of your task. Pausing stops reminders. All apps remain accessible.
-- **Change road** shows all the roads in one list. Select a road to preview it with the current duration and task. **Custom destination** lets you plan your own scenic drive. Each row’s menu includes **Drive there** to plan an approach from your last stop, a searched place or your current location. Parking on an approach saves the road offline.
+- **Change road** shows all the roads in one list. Select a road to preview its map with the current duration and task. Click the road name or photo icon to see the travel print. **Custom destination** lets you plan your own scenic drive. Each row’s menu includes **Drive there** to plan an approach from your last stop, a searched place or your current location. Parking on an approach saves the road offline.
 - **Free drive** opens the destination planner. **Back to focus** returns to your draft. **Set up Ambient** opens optional background tracking.
 
 Touring roads resume at the last stop. After completing one, the next road is ready automatically. Completing an approach brings up its destination road. Timed scenic drives start at the beginning and arrive at the focus target, even if you change it mid-drive. Circuits are only selected manually and remember partial laps between sessions.

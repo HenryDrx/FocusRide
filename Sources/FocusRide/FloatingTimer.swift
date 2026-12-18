@@ -378,7 +378,7 @@ private struct TimerPill: View {
             }
             Group {
                 if paused && !controls.expanded { Image(systemName: "pause.fill") }
-                else { CarMark.image }
+                else { BendMark.image }
             }
             .frame(width: PillLayout.markWidth, height: 32)
             .accessibilityHidden(true)

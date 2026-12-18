@@ -50,43 +50,39 @@ struct DriveInstrument: View {
     let state: Phase
     let showMap: () -> Void
     @State private var editing = false
-    private let charcoal = Color(red: 0.098, green: 0.106, blue: 0.11)
-    private let silver = Color(red: 0.72, green: 0.74, blue: 0.76)
-
     var body: some View {
         GeometryReader { geo in
-            let size = geo.size
-            let scale = min(1.55, size.width / 960, size.height / 640)
-            let middle = size.width / 2
-            ZStack {
-                charcoal
-                header
-                    .padding(.horizontal, 38 * scale)
-                    .position(x: middle, y: max(42, 41 * scale))
-                clock(scale)
-                    .position(x: middle, y: size.height * 0.315 - 9 * scale)
-                Text(subtitle)
-                    .font(.system(size: 26 * scale, weight: .medium)).tracking(scale)
-                    .foregroundStyle(silver).lineLimit(1).truncationMode(.tail)
-                    .frame(maxWidth: size.width * 0.86)
-                    .position(x: middle, y: size.height * 0.457)
+            let width = geo.size.width
+            let height = geo.size.height
+            let scale = min(1.34, width / 1024, height / 700)
+            ZStack(alignment: .top) {
+                AtlasInk.petrol
+                QuietCoast().frame(height: height * 0.28)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                header.padding(.horizontal, max(30, width * 0.045)).padding(.top, max(36, height * 0.06))
+                VStack(spacing: 0) {
+                    Text(subtitle).font(.system(size: max(16, 18 * scale), weight: .medium))
+                        .foregroundStyle(AtlasInk.mist).lineLimit(1).truncationMode(.tail)
+                        .frame(maxWidth: width * 0.74)
+                    clock(scale).padding(.top, 9 * scale)
+                    ProgressView(value: progress)
+                        .progressViewStyle(QuietProgress())
+                        .frame(width: 342 * scale, height: 12)
+                        .accessibilityLabel(timed ? "Focus progress" : "Route progress")
+                        .padding(.top, 15 * scale)
+                    controls.padding(.top, 42 * scale)
+                }
+                .position(x: width / 2, y: height * 0.455)
                 if let error = model.storageMessage {
                     HStack {
                         Text(error)
                         Button("Reload") { model.loadJournal() }.buttonStyle(.bordered)
                     }.padding(.horizontal, 32)
-                        .position(x: middle, y: size.height * 0.55)
+                        .position(x: width / 2, y: height * 0.72)
                 }
-                ProgressView(value: progress)
-                    .progressViewStyle(DriveProgressStyle(timed: timed, scale: scale))
-                    .frame(height: 100 * scale)
-                    .padding(.horizontal, size.width * 0.046)
-                    .position(x: middle, y: size.height * 0.697)
-                    .accessibilityLabel(timed ? "Focus progress" : "Route progress")
-                controls(scale)
-                    .position(x: middle, y: size.height * 0.86)
             }
-            .foregroundStyle(DriveInk.light)
+            .foregroundStyle(AtlasInk.paper)
             .buttonStyle(.plain)
             .environment(\.colorScheme, .dark)
         }
@@ -97,44 +93,31 @@ struct DriveInstrument: View {
             if case .running = state {
                 DriveWordmark()
             } else {
-                Button {
-                    model.departure.back()
-                } label: {
+                Button { model.departure.back() } label: {
                     Label("Back", systemImage: "chevron.left")
-                        .font(.system(size: 17, weight: .medium)).frame(height: 40)
+                        .font(.system(size: 15, weight: .medium)).frame(height: 38)
                 }.keyboardShortcut(.cancelAction).help("Back to mode")
             }
             Spacer(minLength: 0)
-            let road = HStack(spacing: 14) {
-                Image(systemName: "road.lanes").font(.system(size: 21))
-                    .foregroundStyle(DriveInk.light)
-                Text(roadName).font(.system(size: 18, weight: .medium)).lineLimit(1)
-                    .foregroundStyle(silver)
-            }.frame(height: 40).contentShape(Rectangle())
             if case .running = state {
-                Button(action: showMap) { road }
-                    .help("Show route map").accessibilityHint("Show route map")
+                Button(action: showMap) {
+                    Label(roadName, systemImage: "map")
+                        .font(.system(size: 15, weight: .medium)).lineLimit(1)
+                        .frame(height: 38).contentShape(Rectangle())
+                }
+                .foregroundStyle(AtlasInk.mist)
+                .help("Show route map").accessibilityHint("Show route map")
             } else {
-                road
+                Text(roadName).font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(AtlasInk.mist).lineLimit(1)
             }
         }
     }
 
-    private func readout(_ scale: CGFloat) -> Text {
-        // DIN's punctuation sits at the lowercase baseline. Use a centered
-        // separator so the clock is still a single accessible string.
-        var digits = AttributedString(time)
-        for index in digits.characters.indices where digits.characters[index] == ":" {
-            digits[index...index].font = .system(size: 153 * scale)
-            digits[index...index].baselineOffset = 19 * scale
-        }
-        return Text(digits).font(.custom("DINAlternate-Bold", fixedSize: 159 * scale))
-            .monospacedDigit().tracking(7 * scale)
-    }
-
     @ViewBuilder private func clock(_ scale: CGFloat) -> some View {
-        let display = readout(scale)
-            .lineLimit(1).minimumScaleFactor(0.45)
+        let display = Text(time)
+            .font(.system(size: 112 * scale, weight: .regular)).monospacedDigit().tracking(-3 * scale)
+            .lineLimit(1).minimumScaleFactor(0.56)
             .padding(.horizontal, 40)
         if let session = model.session {
             Button { editing = true } label: { display }
@@ -143,81 +126,77 @@ struct DriveInstrument: View {
                     TimerEditor(target: session.target, running: true) { minutes in
                         model.setTripTarget(minutes.map { Double($0 * 60) })
                         editing = false
-                    }.environment(\.colorScheme, .light).foregroundStyle(Ink.text)
+                    }.environment(\.colorScheme, .light).foregroundStyle(AtlasInk.ink)
                 }
         } else {
             display
         }
     }
 
-    @ViewBuilder private func controls(_ scale: CGFloat) -> some View {
+    @ViewBuilder private var controls: some View {
         switch state {
         case let .running(paused, pause, finishLabel, finish):
-            HStack(spacing: 36 * scale) {
+            HStack(spacing: 17) {
                 Button(action: pause) {
-                    Image(systemName: paused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 22 * scale, weight: .medium))
-                        .foregroundStyle(charcoal)
-                        .frame(width: 57 * scale, height: 57 * scale)
-                        .background(DriveInk.light, in: Circle()).contentShape(Circle())
+                    Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
+                        .frame(width: 113, height: 42)
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(AtlasInk.mist.opacity(0.64)))
+                        .contentShape(Rectangle())
                 }
-                .accessibilityLabel(paused ? "Resume" : "Pause")
                 .help(paused ? "Resume" : "Pause").keyboardShortcut(.space, modifiers: [])
                 Button(action: finish) {
-                    Text(finishLabel).font(.system(size: 23 * scale, weight: .medium)).tracking(0.4 * scale)
-                        .frame(height: 52 * scale).contentShape(Rectangle())
+                    Text(finishLabel).frame(width: 88, height: 42).contentShape(Rectangle())
                 }
-            }
+            }.font(.system(size: 15, weight: .medium))
         case let .ready(start):
-            Button(action: start) {
-                Label("Start", systemImage: "power")
-            }.buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
+            Button("Start", action: start)
+                .buttonStyle(AtlasButton(inverse: true)).frame(width: 190)
+                .keyboardShortcut(.defaultAction)
                 .accessibilityLabel("Start " + model.departure.mode.rawValue)
         }
     }
 }
 
-private struct DriveProgressStyle: ProgressViewStyle {
-    let timed: Bool
-    let scale: CGFloat
-    private static let coupe = JourneyCatalog.asset("Coupe", extension: "png")
-        .flatMap { NSImage(contentsOf: $0) }
-
+private struct QuietProgress: ProgressViewStyle {
     func makeBody(configuration: Configuration) -> some View {
-        GeometryReader { geo in
-            let fraction = configuration.fractionCompleted ?? 0
-            let width = geo.size.width - (timed ? 23 * scale : 0)
-            let baseline = geo.size.height / 2
-            let carWidth = 117 * scale
-            let carHeight = carWidth * 713 / 2206
-            ZStack(alignment: .topLeading) {
-                Path { line in
-                    line.move(to: CGPoint(x: 0, y: baseline))
-                    line.addLine(to: CGPoint(x: width, y: baseline))
-                    for tick in 0...20 {
-                        let x = width * CGFloat(tick) / 20
-                        line.move(to: CGPoint(x: x, y: baseline))
-                        line.addLine(to: CGPoint(x: x, y: baseline + 10 * scale))
-                    }
+        let fraction = configuration.fractionCompleted ?? 0
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(AtlasInk.mist.opacity(0.36)).frame(height: 2)
+                Rectangle().fill(AtlasInk.paper).frame(width: geometry.size.width * fraction, height: 2)
+                Circle().fill(AtlasInk.paper).frame(width: 7, height: 7)
+                    .offset(x: (geometry.size.width - 7) * fraction)
+            }.frame(maxHeight: .infinity)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+    }
+}
+
+/// Three immobile layers keep the headlands below the timer's reading area.
+private struct QuietCoast: View {
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width, h = size.height
+            func land(_ outline: [(Double, Double)], ink: Color) {
+                var path = Path()
+                for (i, point) in outline.enumerated() {
+                    let p = CGPoint(x: point.0 * w, y: point.1 * h)
+                    if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
                 }
-                .stroke(LinearGradient(stops: [.init(color: DriveInk.light, location: fraction),
-                                               .init(color: Color(red: 0.47, green: 0.49, blue: 0.51), location: fraction)],
-                                       startPoint: .leading, endPoint: .trailing), lineWidth: 1.8 * scale)
-                .frame(width: width)
-                if timed {
-                    Image(systemName: "flag.checkered")
-                        .resizable().frame(width: 24 * scale, height: 32 * scale)
-                        .position(x: width + 11 * scale, y: baseline - 16 * scale)
-                }
-                if let car = Self.coupe {
-                    Image(nsImage: car).resizable().interpolation(.high)
-                        .frame(width: carWidth, height: carHeight)
-                        .position(x: carWidth / 2 + (width - carWidth) * fraction,
-                                  y: baseline - carHeight / 2 + scale)
-                }
+                path.closeSubpath()
+                context.fill(path, with: .color(ink))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+            land([(0,0.56),(1,0.56),(1,1),(0,1)], ink: Color(red: 0.087, green: 0.226, blue: 0.268))
+            land([(0.32,0.56),(0.37,0.54),(0.43,0.47),(0.48,0.45),(0.50,0.4),(0.54,0.38),
+                  (0.58,0.31),(0.64,0.26),(0.66,0.27),(0.69,0.23),(0.74,0.22),(0.78,0.16),
+                  (0.83,0.14),(0.89,0.05),(0.94,0.08),(1,0),(1,0.65),(0.56,0.56)],
+                 ink: Color(red: 0.112, green: 0.253, blue: 0.28))
+            land([(0.48,0.7),(0.55,0.68),(0.56,0.62),(0.6,0.58),(0.63,0.49),(0.69,0.43),
+                  (0.72,0.41),(0.74,0.36),(0.81,0.32),(0.86,0.25),(0.94,0.19),(1,0.1),
+                  (1,0.83),(0.78,0.8),(0.7,0.74)], ink: Color(red: 0.071, green: 0.191, blue: 0.207))
+            land([(0.64,1),(0.71,0.94),(0.74,0.83),(0.76,0.8),(0.79,0.7),(0.85,0.61),(0.88,0.53),
+                  (0.91,0.51),(0.94,0.42),(1,0.34),(1,1)], ink: Color(red: 0.046, green: 0.15, blue: 0.166))
         }
     }
 }

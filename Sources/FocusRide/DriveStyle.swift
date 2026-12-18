@@ -1,7 +1,7 @@
 import SwiftUI
 import RideCore
 
-/// Shared by the overlook, the ignition and the night map.
+/// Shared by Free drive and the night map.
 enum DriveInk {
     static let night = Color(red: 0.038, green: 0.085, blue: 0.145)
     static let light = Color(red: 0.985, green: 0.985, blue: 0.97)
@@ -22,85 +22,15 @@ struct DriveLayout {
     var shadeWidth: CGFloat { min(size.width, inset + column + 65) }
 }
 
-struct Overlook: View {
-    private static let artwork = JourneyCatalog.asset("Overlook", extension: "png")
-        .flatMap { NSImage(contentsOf: $0) }
-
-    var body: some View {
-        GeometryReader { geo in
-            let size = geo.size
-            // Keep the axle and horizon in frame when the window is resized.
-            let w = max(size.width, min(size.height * 1.5, size.width * 1.05))
-            let h = w / 1.5
-            let y = (size.height - h) * (h > size.height ? 0.60 : 0.40)
-            ZStack {
-                DriveInk.night
-                if let artwork = Self.artwork {
-                    Image(nsImage: artwork).resizable()
-                        .frame(width: w, height: h)
-                        .mask {
-                            if h < size.height {
-                                LinearGradient(stops: [.init(color: .clear, location: 0),
-                                                       .init(color: .black, location: 0.14),
-                                                       .init(color: .black, location: 0.87),
-                                                       .init(color: .clear, location: 1)],
-                                               startPoint: .top, endPoint: .bottom)
-                            } else { Color.black }
-                        }
-                        .position(x: size.width - w / 2 + (w - size.width) * 0.15, y: y + h / 2)
-                }
-                LinearGradient(stops: [.init(color: DriveInk.night.opacity(0.78), location: 0),
-                                       .init(color: DriveInk.night.opacity(0.54), location: 0.29),
-                                       .init(color: .clear, location: 0.56)],
-                               startPoint: .leading, endPoint: .trailing)
-                LinearGradient(stops: [.init(color: DriveInk.night.opacity(0.18), location: 0),
-                                       .init(color: .clear, location: 0.23),
-                                       .init(color: .clear, location: 0.73),
-                                       .init(color: DriveInk.night.opacity(0.65), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-            }.frame(width: size.width, height: size.height).clipped()
-        }
-        .accessibilityHidden(true).allowsHitTesting(false)
-    }
-}
-
-// A template at menu-bar scale. The glass and twin lamps are cutouts so
-// the same silhouette works against both light and dark materials.
-enum CarMark {
+enum BendMark {
     static let template = draw(side: 18)
     static let image = Image(nsImage: template).renderingMode(.template)
-    static let wordmark = Image(nsImage: draw(side: 25)).renderingMode(.template)
+    static let wordmark = Image(nsImage: draw(side: 22)).renderingMode(.template)
 
     private static func draw(side: CGFloat) -> NSImage {
         let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
-            let car = NSBezierPath()
-            car.move(to: .init(x: 1, y: 9))
-            car.curve(to: .init(x: 2.5, y: 7), controlPoint1: .init(x: 1, y: 8), controlPoint2: .init(x: 1.5, y: 7.5))
-            car.line(to: .init(x: 4, y: 4))
-            car.curve(to: .init(x: 14, y: 4), controlPoint1: .init(x: 5, y: 2), controlPoint2: .init(x: 13, y: 2))
-            car.line(to: .init(x: 15.5, y: 7))
-            car.curve(to: .init(x: 17, y: 9), controlPoint1: .init(x: 16.5, y: 7.5), controlPoint2: .init(x: 17, y: 8))
-            car.line(to: .init(x: 17, y: 14))
-            car.curve(to: .init(x: 15.5, y: 15.5), controlPoint1: .init(x: 17, y: 15), controlPoint2: .init(x: 16.5, y: 15.5))
-            car.line(to: .init(x: 14, y: 15.5))
-            car.line(to: .init(x: 13, y: 14))
-            car.line(to: .init(x: 5, y: 14))
-            car.line(to: .init(x: 4, y: 15.5))
-            car.line(to: .init(x: 2.5, y: 15.5))
-            car.curve(to: .init(x: 1, y: 14), controlPoint1: .init(x: 1.5, y: 15.5), controlPoint2: .init(x: 1, y: 15))
-            car.close()
-            car.move(to: .init(x: 4.5, y: 7))
-            car.line(to: .init(x: 5.5, y: 5))
-            car.curve(to: .init(x: 12.5, y: 5), controlPoint1: .init(x: 6, y: 4), controlPoint2: .init(x: 12, y: 4))
-            car.line(to: .init(x: 13.5, y: 7))
-            car.close()
-            for x in [2.5, 11.5] {
-                car.appendRoundedRect(NSRect(x: x, y: 9, width: 4, height: 2), xRadius: 1, yRadius: 1)
-            }
-            car.transform(using: AffineTransform(scale: side / 18))
-            car.windingRule = .evenOdd
-            NSColor.black.setFill()
-            car.fill()
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            AtlasEmblem.draw(in: context, side: side, ink: NSColor.black.cgColor, landmark: NSColor.black.cgColor)
             return true
         }
         image.isTemplate = true
@@ -109,14 +39,14 @@ enum CarMark {
 }
 
 struct DriveWordmark: View {
+    var color = AtlasInk.paper
+
     var body: some View {
-        HStack(spacing: 12) {
-            CarMark.wordmark
-            Text("FocusRide")
-                .font(.system(size: 24, weight: .bold))
-                .tracking(0.15)
+        HStack(spacing: 8) {
+            BendMark.wordmark
+            Text("FocusRide").font(.system(size: 17, weight: .semibold)).tracking(-0.4)
         }
-        .foregroundStyle(DriveInk.light)
+        .foregroundStyle(color)
         .accessibilityElement(children: .ignore).accessibilityLabel("FocusRide")
     }
 }

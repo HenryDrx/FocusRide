@@ -69,118 +69,81 @@ private struct TripDashboard: View {
 
     private var planning: Bool { !ambient && session == nil && review == nil }
     private var showingTimer: Bool { inCar || (session != nil && !liveMap) }
-    private var showingMap: Bool { !planning || preview }
+    private var showingMap: Bool { session != nil || (review == nil ? preview : !preview) }
 
-    @ViewBuilder private func landscape(_ layout: DriveLayout) -> some View {
-        if ambient {
+    private func map(_ layout: AtlasLayout) -> some View {
+        let start = session?.startPosition ?? review?.startPosition ?? model.journal.departure(on: route)
+        let current = session?.position(on: route, at: model.now) ?? review?.endPosition ?? start
+        let duration = session.map(\.target) ?? model.departure.target
+        return FocusRoad(route: route, start: start, position: current, target: duration, pace: session?.pace ?? pace,
+                         review: review, follow: follow, insets: layout.mapInsets, explore: { explore = $0 })
+            .environment(\.colorScheme, .dark)
+            .overlay(alignment: .topTrailing) {
+                tool(follow ? "map" : "location.fill", follow ? "Show drive" : "Follow car") { follow.toggle() }
+                    .background(AtlasInk.paper, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.trailing, 19).padding(.top, 37)
+            }
+            .overlay(alignment: .bottom) { attribution.padding(.bottom, 10) }
+    }
+
+    private var attribution: some View {
+        Link("© OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+            .font(.system(size: 11)).foregroundStyle(AtlasInk.ink)
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(AtlasInk.paper, in: RoundedRectangle(cornerRadius: 3))
+    }
+
+    private var ambientView: some View {
+        ZStack {
             DailyRoad(route: route, daily: model.journal.currentDaily, start: model.journal.dailyStart(on: route),
                       destination: dailyDestinationID, follow: follow, explore: { explore = $0 })
-        } else if showingMap {
-            let start = session?.startPosition ?? review?.startPosition ?? model.journal.departure(on: route)
-            let current = session?.position(on: route, at: model.now) ?? review?.endPosition ?? start
-            let duration = session.map(\.target) ?? model.departure.target
-            FocusRoad(route: route, start: start, position: current, target: duration, pace: session?.pace ?? pace,
-                      review: review, follow: follow, insets: layout.mapInsets, explore: { explore = $0 })
-                .driveMapStyle(layout)
-        } else {
-            Overlook()
-        }
-    }
-
-    private var projectedDistance: Double? {
-        let start = model.journal.departure(on: route)
-        guard let end = route.plannedEnd(from: start, target: model.departure.target, pace: pace) else { return nil }
-        return route.totalMeters(at: end) - route.totalMeters(at: start)
-    }
-
-    @ViewBuilder private var routeLine: some View {
-        if planning {
-            Button {
-                preview.toggle()
-                follow = false
-            } label: {
-                HStack(spacing: 10) {
-                    if preview {
-                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold))
-                        Text("Back to car")
-                        Text("·").foregroundStyle(DriveInk.secondary)
-                        Text(route.info.name).lineLimit(1).foregroundStyle(DriveInk.secondary)
-                    } else {
-                        Image(systemName: "map").font(.system(size: 17, weight: .medium))
-                        Text(route.info.name).lineLimit(1)
-                        if let distance = projectedDistance {
-                            Text(miles(distance)).monospacedDigit().foregroundStyle(DriveInk.secondary)
-                        }
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
-                    }
-                }.frame(height: 40).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(preview ? "Back to car" : "Preview drive on map")
-            .accessibilityHint(preview ? "Return to the car" : "Show route preview")
-        } else if let review {
-            let stop = route.parkingSpot(at: review.endPosition)
-            Button { explore = stop } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "mappin.and.ellipse")
-                    Text(stop.name).lineLimit(1)
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
-                }.frame(height: 40).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("Explore parking spot")
-        } else {
-            Label(route.info.name, systemImage: "road.lanes").lineLimit(1).frame(height: 40)
-        }
-    }
-
-    private func dashboard(_ layout: DriveLayout) -> some View {
-        ZStack {
-            if !ambient {
-                FocusTimer(model: model, route: route, review: review, layout: layout, editing: $editing,
-                           start: start, chooseApps: { reminders = true })
-                    .environment(\.colorScheme, .dark)
-                    .padding(.leading, layout.inset)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             VStack(spacing: 0) {
-                toolbar
-                    .padding(.leading, ambient ? 48 : layout.inset)
-                    .padding(.trailing, 30).padding(.top, 41)
+                toolbar.padding(.horizontal, 42).padding(.top, 41)
                 Spacer(minLength: 6)
-                if let message = model.storageMessage {
-                    HStack {
-                        Text(message)
-                        Button("Reload") { model.loadJournal() }
-                    }.padding(12).glassPanel(14).padding(.horizontal, 20)
-                }
-                if ambient {
-                    AmbientTicket(model: model, route: route, routeID: $dailyRouteID,
-                                  destinationID: $dailyDestinationID, explore: $explore)
-                        .padding(17).frame(width: 640).atlasCard()
-                        .shadow(color: .black.opacity(0.13), radius: 10, y: 3)
-                        .padding(.bottom, 42)
-                } else {
-                    HStack {
-                        routeLine.font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(DriveInk.light).frame(maxWidth: layout.size.width * 0.57, alignment: .leading)
-                        Spacer()
-                        if showingMap {
-                            tool(follow ? "map" : "location.fill", follow ? "Show drive" : "Follow car") { follow.toggle() }
-                                .driveGlass()
-                        }
-                    }.padding(.leading, layout.inset).padding(.trailing, 32)
-                        .padding(.bottom, showingMap ? 52 : 35)
-                }
-            }
-            if showingMap {
-                VStack {
-                    Spacer()
-                    Link("© OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                        .font(.caption2).foregroundStyle(ambient ? Ink.muted : DriveInk.light)
-                        .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(ambient ? Color.white.opacity(0.8) : DriveInk.night.opacity(0.74), in: Capsule())
-                }.padding(.bottom, 8)
+                storageNotice
+                AmbientTicket(model: model, route: route, routeID: $dailyRouteID,
+                              destinationID: $dailyDestinationID, explore: $explore)
+                    .padding(17).frame(width: 640).atlasCard()
+                    .shadow(color: .black.opacity(0.13), radius: 10, y: 3)
+                    .padding(.bottom, 14)
+                attribution.padding(.bottom, 8)
             }
         }
+    }
+
+    @ViewBuilder private var storageNotice: some View {
+        if let message = model.storageMessage {
+            HStack {
+                Text(message).font(.callout)
+                Button("Reload") { model.loadJournal() }
+            }.padding(8).background(AtlasInk.paper).foregroundStyle(AtlasInk.ink)
+        }
+    }
+
+    private func atlas(_ layout: AtlasLayout) -> some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                toolbar.padding(.top, layout.top)
+                FocusTimer(model: model, route: route, review: review, layout: layout, pace: pace,
+                           editing: $editing, showingMap: showingMap, toggleMap: {
+                               preview.toggle()
+                               follow = false
+                           }, explore: { explore = $0 }, start: start, chooseApps: { reminders = true })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                storageNotice
+            }
+            .padding(.horizontal, layout.inset)
+            .padding(.bottom, layout.bottom)
+            .frame(width: layout.panel)
+            .foregroundStyle(AtlasInk.ink)
+            .background(AtlasInk.paper)
+            if showingMap {
+                map(layout)
+            } else {
+                AtlasPrint(route: route.info)
+            }
+        }
+        .tint(AtlasInk.cypress)
     }
 
     var body: some View {
@@ -194,16 +157,17 @@ private struct TripDashboard: View {
 
     private var focusDashboard: some View {
         GeometryReader { geometry in
-            let layout = DriveLayout(size: geometry.size)
+            let layout = AtlasLayout(size: geometry.size)
             ZStack {
-                DriveInk.night
-                if showingTimer {
+                AtlasInk.paper
+                if ambient {
+                    ambientView
+                } else if showingTimer {
                     CockpitView(model: model, route: route,
                                 start: start, showMap: { liveMap = true })
                         .transition(.opacity)
                 } else {
-                    landscape(layout).transition(.opacity)
-                    dashboard(layout).transition(.opacity)
+                    atlas(layout).transition(.opacity)
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: showingTimer)
@@ -232,27 +196,29 @@ private struct TripDashboard: View {
             liveMap = false
             if id == nil { follow = false; preview = false }
         }
+        .onChange(of: review?.id) { _, id in
+            if id == nil { follow = false; preview = false }
+        }
         .onChange(of: model.journal.currentDaily?.id) { old, new in
             if old != nil && new == nil { model.showingAmbient = false }
         }
     }
 
     private var toolbar: some View {
-        HStack {
+        HStack(spacing: 0) {
             if ambient {
                 Button("Back to timer", systemImage: "chevron.left") {
                     model.showingAmbient = false
                 }.buttonStyle(.plain).padding(.horizontal, 14).frame(height: 38).glassPanel(19)
             } else if session != nil {
-                Button("Back to timer", systemImage: "chevron.left") {
-                    liveMap = false
-                }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
-                    .foregroundStyle(DriveInk.light).padding(.horizontal, 14).frame(height: 38).driveGlass()
+                Button("Back to timer", systemImage: "chevron.left") { liveMap = false }
+                    .buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                    .font(.system(size: 14, weight: .medium)).frame(height: 38)
             } else {
-                DriveWordmark()
+                DriveWordmark(color: AtlasInk.ink)
             }
-            Spacer()
-            HStack(spacing: 2) {
+            Spacer(minLength: 4)
+            HStack(spacing: 1) {
                 tool("waveform", "Drive sounds and appearance") { ambience.toggle() }
                     .popover(isPresented: $ambience) { AtmosphereSettings(settings: model.atmosphere) }
                 tool("book.closed", "Logbook") { book = true }
@@ -283,20 +249,20 @@ private struct TripDashboard: View {
                         Toggle("Menu bar only", isOn: $model.menuOnly)
                     } label: {
                         Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
+                            .frame(width: 36, height: 36).contentShape(Rectangle())
                     }.menuStyle(.borderlessButton).menuIndicator(.hidden)
-                        .frame(width: 38, height: 38).tint(DriveInk.light).foregroundStyle(DriveInk.light)
+                        .frame(width: 36, height: 36).tint(AtlasInk.ink)
                         .help("More options").accessibilityLabel("More options")
                 }
             }
-            .padding(.horizontal, 5).padding(.vertical, 2)
-            .driveGlass()
+            .background(ambient ? AtlasInk.paper : .clear, in: RoundedRectangle(cornerRadius: 8))
         }
     }
 
     private func tool(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 16, weight: .medium))
-                .foregroundStyle(DriveInk.light).frame(width: 38, height: 38).contentShape(Rectangle())
+                .foregroundStyle(AtlasInk.ink).frame(width: 36, height: 36).contentShape(Rectangle())
         }.buttonStyle(.plain).help(label).accessibilityLabel(label)
     }
 

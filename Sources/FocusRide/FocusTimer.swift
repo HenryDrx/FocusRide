@@ -19,75 +19,153 @@ struct FocusTimer: View {
     @ObservedObject var model: RideModel
     let route: USRoadTrip
     let review: TripEntry?
-    let layout: DriveLayout
+    let layout: AtlasLayout
+    let pace: Double
     @Binding var editing: Bool
+    let showingMap: Bool
+    let toggleMap: () -> Void
+    let explore: (Place) -> Void
     let start: () -> Void
     let chooseApps: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var session: TripSession? { model.session }
     private var compact: Bool { layout.compact }
+    private var departure: Double { model.journal.departure(on: route) }
 
     var body: some View {
         Group {
             if let session {
                 running(session)
             } else if let review {
-                DriveFinish(route: route, entry: review, compact: compact, done: model.closeTripReview)
+                finish(review)
             } else if model.departure.step == .mode {
-                ModePicker(draft: $model.departure, appCount: model.reminderApps.count, chooseApps: chooseApps)
+                ModePicker(draft: $model.departure, appCount: model.reminderApps.count,
+                           compact: compact, chooseApps: chooseApps) { roadTitle }
             } else {
                 duration
             }
         }
         .frame(width: layout.column, alignment: .leading)
-        .foregroundStyle(DriveInk.light)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: model.departure.step)
+    }
+
+    @ViewBuilder private var roadTitle: some View {
+        let title = Text(route.info.name)
+            .font(.system(size: 26, weight: .medium)).tracking(-0.62)
+            .multilineTextAlignment(.leading).lineLimit(2)
+            .minimumScaleFactor(0.84).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        if session != nil {
+            title
+        } else {
+            let hint = showingMap ? "Show travel print" : "Show route map"
+            Button(action: toggleMap) {
+                HStack(alignment: .center, spacing: 7) {
+                    title
+                    Image(systemName: showingMap ? "photo" : "map")
+                        .font(.system(size: 17, weight: .medium)).foregroundStyle(AtlasInk.cypress)
+                        .frame(width: 34, height: 36)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).help(hint)
+                .accessibilityLabel(route.info.name + ", " + hint)
+        }
+    }
+
+    private var itinerary: some View {
+        let position = departure
+        let local = route.localPosition(position)
+        let progress = route.progress(at: position)
+        let stop = route.stops.last(where: { $0.seconds <= local }) ?? route.stops[0]
+        let traveled = max(0, progress.meters - stop.meters)
+        let current = traveled < 1 ? stop.place.name :
+            (traveled < 81 ? "Just past " : miles(traveled) + " past ") + stop.place.name
+        let next = progress.next?.place.name ?? route.road.destination.name
+        let parked = position > 0
+        return HStack(spacing: 10) {
+            VStack(spacing: 0) {
+                Circle().strokeBorder(AtlasInk.cypress, lineWidth: 1.7).frame(width: 9, height: 9)
+                Rectangle().fill(AtlasInk.ocean).frame(width: 1.1, height: 17)
+                Circle().fill(AtlasInk.vermilion).frame(width: 9, height: 9)
+            }.accessibilityHidden(true)
+            Grid(alignment: .leading, horizontalSpacing: 13, verticalSpacing: 7) {
+                GridRow {
+                    Text(parked ? "Parked" : "From").foregroundStyle(AtlasInk.muted)
+                    Text(current).help(current)
+                }.accessibilityElement(children: .combine)
+                GridRow {
+                    Text("Next").foregroundStyle(AtlasInk.muted)
+                    Text(next).help(next)
+                }.accessibilityElement(children: .combine)
+            }
+            .font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.92)
+        }
+    }
+
+    private var estimate: some View {
+        let end = route.plannedEnd(from: departure, target: model.departure.target, pace: pace)
+        let circuit = route.info.mode == .endurance
+        let progress = route.progress(at: departure)
+        let distance = end.map { route.totalMeters(at: $0) - route.totalMeters(at: departure) }
+            ?? (circuit ? route.road.meters : (progress.next?.meters ?? route.road.meters) - progress.meters)
+        return HStack {
+            Text(end != nil ? "Estimated distance" : circuit ? "Distance per lap" : "To the next stop")
+                .foregroundStyle(AtlasInk.muted)
+            Spacer(minLength: 6)
+            Text(miles(distance)).monospacedDigit().fontWeight(.medium)
+        }
+        .font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.86)
+        .accessibilityElement(children: .combine)
     }
 
     private var duration: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Focus time").font(.system(size: 17, weight: .medium))
-                .foregroundStyle(DriveInk.secondary)
-            timerButton
-                .padding(.bottom, compact ? 11 : 21)
+            Spacer(minLength: 10)
+            roadTitle
+            itinerary.padding(.top, compact ? 12 : 18)
+            Spacer(minLength: 14)
+            Text("Focus time").font(.system(size: 14, weight: .medium)).foregroundStyle(AtlasInk.muted)
+            timerButton.padding(.top, 3)
             TimeRuler(minutes: model.departure.minutes) { model.departure.setDuration($0) }
-                .frame(height: 54).padding(.horizontal, -7)
-            HStack(spacing: compact ? 14 : 20) {
-                Button(model.journal.departure(on: route) > 0 ? "Continue journey" : "Start focus", action: start)
-                    .buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
-                    .disabled(editing)
-                Button("Customize") { model.departure.confirmTime() }
-                    .buttonStyle(.plain).font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(DriveInk.light)
-            }
-            .padding(.top, compact ? 26 : 36)
+                .frame(height: 54).padding(.top, compact ? 10 : 18)
+            estimate.padding(.top, compact ? 14 : 25)
+            Spacer(minLength: 16)
             if let daily = model.journal.currentDaily, daily.livePaused == false {
                 Text("Ambient pauses while you focus.").font(.callout)
-                    .foregroundStyle(DriveInk.secondary).padding(.top, 12)
+                    .foregroundStyle(AtlasInk.muted).padding(.bottom, 10)
             }
+            Button(departure > 0 ? "Continue journey" : "Start focus", action: start)
+                .buttonStyle(AtlasButton()).keyboardShortcut(.defaultAction)
+                .disabled(editing)
+            Button { model.departure.confirmTime() } label: {
+                Label("Customize", systemImage: "slider.horizontal.3")
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(AtlasInk.cypress)
+            .padding(.top, compact ? 6 : 12)
         }
     }
 
     private var timerButton: some View {
         Button { editing = true } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let session {
                     Text(tripClock(session, at: model.now))
-                        .font(.system(size: compact ? 76 : 92, weight: .light)).monospacedDigit().tracking(-3)
+                        .font(.system(size: 62, weight: .medium)).monospacedDigit().tracking(-2)
                 } else if let minutes = model.departure.minutes {
                     Text(String(minutes))
-                        .font(.system(size: compact ? 104 : 120, weight: .light)).tracking(minutes > 99 ? -1 : -3)
+                        .font(.system(size: 52, weight: .medium)).tracking(-1.6)
                         .contentTransition(reduceMotion ? .identity : .numericText(value: Double(minutes)))
-                    Text("min").font(.system(size: compact ? 29 : 34, weight: .regular))
+                    Text("min").font(.system(size: 21, weight: .medium)).foregroundStyle(AtlasInk.muted)
                 } else {
-                    Text("Untimed").font(.system(size: 70, weight: .light)).tracking(-2)
+                    Text("Untimed").font(.system(size: 47, weight: .medium)).tracking(-1.4)
                 }
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(DriveInk.secondary)
-                    .alignmentGuide(.firstTextBaseline) { d in d[.bottom] + 7 }
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(AtlasInk.muted)
+                    .alignmentGuide(.firstTextBaseline) { d in d[.bottom] + 4 }
             }
-            .lineLimit(1).minimumScaleFactor(0.46)
-            .frame(maxWidth: layout.column, alignment: .leading)
+            .lineLimit(1).minimumScaleFactor(0.55)
+            .frame(maxWidth: layout.column, minHeight: 62, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -99,101 +177,109 @@ struct FocusTimer: View {
                 if session == nil { model.departure.setDuration(minutes) }
                 else { model.setTripTarget(minutes.map { Double($0 * 60) }) }
                 editing = false
-            }.environment(\.colorScheme, .light).foregroundStyle(Ink.text)
+            }.environment(\.colorScheme, .light).foregroundStyle(AtlasInk.ink)
         }
     }
 
     private func running(_ session: TripSession) -> some View {
         let paused = session.runningSince == nil
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: paused ? "pause.fill" : session.isHyperfocus ? "moon.fill" : "scope")
-                    .foregroundStyle(DriveInk.sun)
-                Text(model.focusSubtitle(on: route)).lineLimit(1)
-            }.font(.system(size: 16, weight: .medium))
-            timerButton.padding(.vertical, 10)
+            roadTitle
+            Text(model.focusSubtitle(on: route)).font(.system(size: 15))
+                .foregroundStyle(AtlasInk.muted).lineLimit(2).padding(.top, 9)
+            timerButton.padding(.top, compact ? 20 : 40)
             if let target = session.target {
                 ProgressView(value: min(1, session.elapsed(at: model.now) / target))
-                    .tint(DriveInk.sun).controlSize(.small).accessibilityLabel("Focus progress")
+                    .tint(AtlasInk.cypress).controlSize(.small).accessibilityLabel("Focus progress")
             }
-            HStack(spacing: 13) {
-                Button { model.pauseTrip() } label: {
-                    Image(systemName: paused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(DriveInk.night)
-                        .frame(width: 51, height: 51).background(DriveInk.light, in: Circle())
-                }.buttonStyle(.plain).help(paused ? "Resume" : "Pause")
-                    .accessibilityLabel(paused ? "Resume" : "Pause").keyboardShortcut(.space, modifiers: [])
-                Button("Finish") { model.parkTrip() }.buttonStyle(FocusButton(secondary: true))
-            }.padding(.top, 32)
+            HStack(spacing: 14) {
+                Button(paused ? "Resume" : "Pause") { model.pauseTrip() }
+                    .buttonStyle(AtlasButton()).keyboardShortcut(.space, modifiers: [])
+                Button("Finish") { model.parkTrip() }
+                    .buttonStyle(.plain).font(.system(size: 15, weight: .medium)).frame(width: 83, height: 42)
+            }.padding(.top, 28)
             if !model.localWeather.isEmpty && model.atmosphere.weatherEnabled {
                 HStack {
                     Text(model.localWeather)
                     if let zone = model.localZone {
                         Text(model.now.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)))
                     }
-                }.font(.callout).foregroundStyle(DriveInk.secondary).padding(.top, 16)
+                }.font(.callout).foregroundStyle(AtlasInk.muted).padding(.top, 16)
             }
         }
     }
-}
 
-private struct DriveFinish: View {
-    let route: USRoadTrip
-    let entry: TripEntry
-    let compact: Bool
-    let done: () -> Void
-    @State private var photo: NSImage?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 16 : 23) {
-            Label("Drive complete", systemImage: "flag.checkered")
-                .font(.system(size: 17, weight: .semibold)).foregroundStyle(DriveInk.sun)
-            ZStack(alignment: .bottomLeading) {
-                if let photo {
-                    Image(nsImage: photo).resizable().scaledToFill().accessibilityHidden(true)
-                } else {
-                    Overlook()
-                }
-            }
-            .frame(maxWidth: .infinity).frame(height: compact ? 128 : 166).clipped()
-            .overlay {
-                LinearGradient(colors: [.clear, DriveInk.night.opacity(0.91)], startPoint: .top, endPoint: .bottom)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Text(route.info.name).font(.system(size: 21, weight: .semibold))
-                    .lineLimit(2).minimumScaleFactor(0.8).padding(15)
-            }
-            .overlay(alignment: .topTrailing) {
-                if let url = route.info.photoSource.flatMap(URL.init(string:)) {
-                    Link(destination: url) {
-                        Image(systemName: "info.circle").padding(7).background(DriveInk.night.opacity(0.67), in: Circle())
-                    }.buttonStyle(.plain).help(route.info.credit ?? "Photo credit")
-                        .accessibilityLabel(route.info.credit ?? "Photo credit").padding(9)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.16)))
+    private func finish(_ entry: TripEntry) -> some View {
+        let stop = route.parkingSpot(at: entry.endPosition)
+        return VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 8)
+            HStack {
+                Text("Drive complete").fontWeight(.medium).foregroundStyle(AtlasInk.cypress)
+                Spacer()
+                Text(entry.parked.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(AtlasInk.muted)
+            }.font(.system(size: 14))
+            roadTitle.padding(.top, compact ? 6 : 11)
+            TripPrint(route: route.info)
+                .frame(height: compact ? 121 : min(218, layout.size.height * 0.25))
+                .padding(.top, compact ? 9 : 18)
+            Button { explore(stop) } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(AtlasInk.vermilion)
+                    Text(stop.name).lineLimit(1).truncationMode(.tail)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                }.font(.system(size: 14)).frame(minHeight: 36).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Explore " + stop.name)
+            Spacer(minLength: 9)
             HStack(spacing: 12) {
                 reading("Focused", clockText(Int(entry.focusSeconds)))
                 reading("Distance", miles(entry.drivenMeters(on: route)))
             }
-            Button("Done", action: done).buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
-        }
-        .onAppear {
-            if let file = route.info.resource, let url = JourneyCatalog.asset(file, extension: "jpg") {
-                photo = NSImage(contentsOf: url)
-            }
+            Spacer(minLength: 12)
+            Button("Done", action: model.closeTripReview).buttonStyle(AtlasButton()).keyboardShortcut(.defaultAction)
         }
     }
 
     private func reading(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 14, weight: .medium)).foregroundStyle(DriveInk.secondary)
-            Text(value).font(.system(size: compact ? 26 : 31, weight: .medium)).monospacedDigit()
+            Text(label).font(.system(size: 14)).foregroundStyle(AtlasInk.muted)
+            Text(value).font(.system(size: layout.narrow ? 24 : 29, weight: .medium)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.58)
         }.frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Keep the real photograph and its attribution with the completed journey.
+private struct TripPrint: View {
+    let route: RouteInfo
+    @State private var photo: NSImage?
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let photo {
+                Image(nsImage: photo).resizable().scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                    .accessibilityLabel(route.name)
+            } else {
+                AtlasPrint(route: route)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let url = route.photoSource.flatMap(URL.init(string:)) {
+                Link(destination: url) {
+                    Image(systemName: "info.circle").foregroundStyle(AtlasInk.ink)
+                        .frame(width: 30, height: 30).background(AtlasInk.paper)
+                }.buttonStyle(.plain).help(route.credit ?? "Photo credit")
+                    .accessibilityLabel(route.credit ?? "Photo credit")
+            }
+        }
+        .padding(6).background(.white)
+        .overlay(Rectangle().strokeBorder(AtlasInk.ink.opacity(0.17)))
+        .onAppear {
+            if let file = route.resource, let url = JourneyCatalog.asset(file, extension: "jpg") {
+                photo = NSImage(contentsOf: url)
+            }
+        }
     }
 }
 
@@ -219,20 +305,20 @@ struct TimerEditor: View {
                 Text(running ? "Total duration" : "Focus duration").font(.headline)
                 Spacer()
                 TextField("25", text: $minutes).frame(width: 60).accessibilityLabel("Minutes")
-                Text("min").foregroundStyle(.secondary)
+                Text("min").foregroundStyle(AtlasInk.muted)
             }
             HStack(spacing: 6) {
                 ForEach([15, 25, 45, 60], id: \.self) { preset in
                     Button { minutes = String(preset) } label: {
                         Text("\(preset)").font(.body.weight(.medium))
                             .frame(maxWidth: .infinity).frame(height: 31)
-                            .foregroundStyle(value == preset ? .white : Ink.text)
-                            .background(value == preset ? Ink.blue : Ink.paper, in: Capsule())
+                            .foregroundStyle(value == preset ? .white : AtlasInk.ink)
+                            .background(value == preset ? AtlasInk.cypress : .white, in: RoundedRectangle(cornerRadius: 5))
                     }.buttonStyle(.plain).accessibilityLabel("\(preset) minutes")
                         .accessibilityAddTraits(value == preset ? .isSelected : [])
                 }
             }
-            if value == nil { Text("Enter 1 to 1,440 minutes.").foregroundStyle(.secondary) }
+            if value == nil { Text("Enter 1 to 1,440 minutes.").foregroundStyle(AtlasInk.muted) }
             HStack {
                 Button("No time limit") { save(nil) }.buttonStyle(.link)
                 Spacer()
@@ -241,6 +327,6 @@ struct TimerEditor: View {
                 Button("Done") { if let value { save(value) } }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(value == nil)
             }
-        }.padding(18).frame(width: 300)
+        }.padding(18).frame(width: 300).background(AtlasInk.paper).tint(AtlasInk.cypress)
     }
 }

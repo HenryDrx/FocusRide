@@ -35,16 +35,16 @@ struct TimeRuler: NSViewRepresentable {
 
         override func draw(_ dirtyRect: NSRect) {
             let center = bounds.midX
-            let accent = NSColor(DriveInk.sun)
+            let accent = NSColor(AtlasInk.vermilion)
             func tick(_ x: CGFloat, width: CGFloat, height: CGFloat, color: NSColor) {
                 color.setFill()
                 let rect = NSRect(x: x - width / 2, y: 16 - height / 2, width: width, height: height)
                 NSBezierPath(roundedRect: rect, xRadius: width / 2, yRadius: width / 2).fill()
             }
             func label(_ minute: Int, x: CGFloat, selected: Bool) {
-                let font = NSFont.monospacedDigitSystemFont(ofSize: selected ? 14 : 12, weight: selected ? .bold : .medium)
+                let font = NSFont.monospacedDigitSystemFont(ofSize: selected ? 15 : 13, weight: selected ? .bold : .medium)
                 let text = NSAttributedString(string: String(minute), attributes: [
-                    .font: font, .foregroundColor: selected ? NSColor.white : NSColor.white.withAlphaComponent(0.72)
+                    .font: font, .foregroundColor: NSColor(selected ? AtlasInk.vermilion : AtlasInk.muted)
                 ])
                 let size = text.size()
                 guard x >= size.width / 2, x <= bounds.width - size.width / 2 else { return }
@@ -57,14 +57,14 @@ struct TimeRuler: NSViewRepresentable {
                 let major = minute.isMultiple(of: 5)
                 let distance = abs(x - center)
                 if ruler.minutes == nil || distance > 3 {
-                    tick(x, width: major ? 2 : 1.5, height: major ? 21 : 11,
-                         color: .white.withAlphaComponent(major ? 0.88 : 0.48))
+                    tick(x, width: major ? 1.8 : 1.3, height: major ? 22 : 12,
+                         color: NSColor(major ? AtlasInk.ink : AtlasInk.muted))
                 }
                 // Keep the center clear even between major ticks or with four-digit values.
                 if major && (ruler.minutes == nil || distance >= 37) { label(minute, x: x, selected: false) }
             }
             if let minutes = ruler.minutes {
-                tick(center, width: 4, height: 32, color: accent)
+                tick(center, width: 3.5, height: 32, color: accent)
                 label(minutes, x: center, selected: true)
             }
         }
@@ -141,41 +141,42 @@ struct TimeRuler: NSViewRepresentable {
     }
 }
 
-struct ModePicker: View {
+struct ModePicker<Heading: View>: View {
     @Binding var draft: FocusDeparture
     let appCount: Int
+    let compact: Bool
     let chooseApps: () -> Void
+    @ViewBuilder let heading: () -> Heading
     private var needsApps: Bool { draft.mode == .hyperfocus && appCount == 0 }
     @FocusState private var enteringTask: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 19) {
+        VStack(alignment: .leading, spacing: compact ? 15 : 22) {
             Button { draft.back() } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
-                    Text(draft.minutes.map { "\($0) min" } ?? "Untimed")
-                }.font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(DriveInk.light).frame(height: 28)
+                Label(draft.minutes.map { "\($0) min" } ?? "Untimed", systemImage: "chevron.left")
+                    .font(.system(size: 14, weight: .medium)).frame(height: 32)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain).keyboardShortcut(.cancelAction).help("Back to duration")
-
-            VStack(alignment: .leading, spacing: 12) {
+            .accessibilityLabel("Back to duration")
+            heading()
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 0) {
                     ForEach(FocusDeparture.Mode.allCases, id: \.self) { mode in
                         let selected = mode == draft.mode
                         Button { draft.mode = mode } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: mode == .focus ? "scope" : "moon.fill")
+                                Image(systemName: mode == .focus ? "scope" : "moon").accessibilityHidden(true)
                                 Text(mode.rawValue)
                             }
-                            .font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                            .frame(maxWidth: .infinity).frame(height: 40)
-                            .foregroundStyle(selected ? DriveInk.night : DriveInk.light)
-                            .background(selected ? DriveInk.light : Color.clear, in: Capsule())
-                            .contentShape(Capsule())
+                            .font(.system(size: 14, weight: .medium)).lineLimit(1)
+                            .frame(maxWidth: .infinity).frame(height: 39)
+                            .foregroundStyle(selected ? AtlasInk.paper : AtlasInk.ink)
+                            .background(selected ? AtlasInk.cypress : .clear, in: RoundedRectangle(cornerRadius: 7))
+                            .contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                }.padding(4).driveGlass()
+                }.padding(3).background(AtlasInk.cypress.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
                 Group {
                     if draft.mode == .focus {
                         Text("Focus without app reminders.")
@@ -187,24 +188,23 @@ struct ModePicker: View {
                             Text(appCount == 1 ? "1 selected app" : "\(appCount) selected apps").underline()
                         }.buttonStyle(.plain)
                     }
-                }.font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(DriveInk.light).multilineTextAlignment(.leading)
-                    .frame(height: 36, alignment: .topLeading)
+                }.font(.system(size: 14)).foregroundStyle(AtlasInk.muted)
+                    .multilineTextAlignment(.leading).frame(height: 38, alignment: .topLeading)
             }
-            HStack(spacing: 10) {
-                Image(systemName: "pencil").foregroundStyle(DriveInk.secondary)
-                TextField("Task", text: $draft.task, prompt: Text("Add a task (optional)").foregroundColor(DriveInk.secondary))
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Task (optional)").font(.system(size: 14, weight: .medium))
+                TextField("Task", text: $draft.task, prompt: Text("What are you working on?").foregroundColor(AtlasInk.muted))
                     .textFieldStyle(.plain).font(.system(size: 15)).focused($enteringTask)
                     .accessibilityLabel("Task").onSubmit(advance)
-            }.padding(.horizontal, 15).frame(height: 46).driveGlass(radius: 13)
-                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(enteringTask ? DriveInk.sun : .clear))
-                .padding(.bottom, 6)
-
-            Button(action: advance) {
-                Label(needsApps ? "Choose apps" : "Get in", systemImage: needsApps ? "plus" : "car.side.fill")
-            }.buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)
+                    .padding(.horizontal, 13).frame(height: 42)
+                    .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(enteringTask ? AtlasInk.cypress : AtlasInk.muted, lineWidth: enteringTask ? 2 : 1))
+            }
+            Button(needsApps ? "Choose apps" : "Get in", action: advance)
+                .buttonStyle(AtlasButton()).keyboardShortcut(.defaultAction)
+                .padding(.top, compact ? 2 : 12)
         }
-        .foregroundStyle(DriveInk.light)
     }
 
     private func advance() {
