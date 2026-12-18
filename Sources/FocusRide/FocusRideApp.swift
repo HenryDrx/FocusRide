@@ -22,7 +22,7 @@ struct FocusRideApp: App {
             if let session = model.journal.expedition?.session {
                 Label(tripClock(session, at: model.now), systemImage: session.runningSince == nil ? "pause.fill" : model.reminderVisible ? "arrow.uturn.left.circle.fill" : session.isHyperfocus ? "moon.fill" : "steeringwheel")
             } else if let drive = model.journal.active {
-                Label(clockText(drive.remaining(at: model.now)), systemImage: drive.runningSince == nil ? "pause.fill" : "steeringwheel")
+                Label(clockText(drive.countdownReading(at: model.now)), systemImage: drive.runningSince == nil ? "pause.fill" : "steeringwheel")
             } else { Image(systemName: "steeringwheel").accessibilityLabel("FocusRide") }
         }
     }

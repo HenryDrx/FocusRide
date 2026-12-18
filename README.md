@@ -6,9 +6,11 @@ FocusRide is a native macOS focus timer built around real roads and racing circu
 
 A new logbook opens on the Pacific Coast Highway with 25 minutes ready. Click **Start focus** or press Return to start the timer immediately. If you’ve parked partway along the displayed road, **Continue journey** starts a new session from that spot. FocusRide remembers your duration and mode.
 
-To change the time before starting, drag the scale for 5–120 minutes or click the time for a preset, 1–1,440 exact minutes or **No time limit**.
+Drag the ruler left to add minutes or right to subtract them. The orange line marks the selected minute. You can also scroll over the ruler or use the left and right arrow keys for five-minute steps. The ruler normally spans 5–120 minutes. Click the time for a preset, an exact duration of 1–1,440 minutes or **No time limit**.
 
 Choose **Customize** to switch between **Focus** and **Hyperfocus**, select apps for reminders or add a task. Then click **Get in** and **Start**.
+
+The live clock changes in five-second steps. The countdown rounds up, and untimed and overtime clocks round down. The **+** marks overtime. Free drive starts with the route’s estimated time. Progress, parking and the logbook use the actual time you focused.
 
 The orange car moves toward the flag as your focus time passes. In overtime it stays at the flag. Without a time limit, the car shows your position along the road or current lap. Click the time to change the total duration during a session.
 

@@ -32,7 +32,7 @@ struct Dashboard: View {
     var body: some View {
         Group {
             if let drive = active, !showMap {
-                DriveInstrument(model: model, roadName: "Free drive", time: clockText(drive.remaining(at: model.now)),
+                DriveInstrument(model: model, roadName: "Free drive", time: clockText(drive.countdownReading(at: model.now)),
                                 subtitle: drive.runningSince == nil ? "Paused" : "To " + drive.road.destination.name,
                                 timed: true, progress: drive.fraction(at: model.now),
                                 state: .running(paused: drive.runningSince == nil, pause: model.pauseResume,
@@ -205,7 +205,7 @@ struct Dashboard: View {
         let paused = drive.runningSince == nil
         return VStack(alignment: .leading, spacing: 18) {
             Text(drive.road.destination.name).font(.system(size: 23, weight: .semibold)).lineLimit(2)
-            Text(clockText(drive.remaining(at: model.now))).monospacedDigit()
+            Text(clockText(drive.countdownReading(at: model.now))).monospacedDigit()
                 .font(.system(size: 72, weight: .light)).tracking(-2).lineLimit(1).minimumScaleFactor(0.6)
             HStack {
                 Text(miles(drive.road.meters * (1 - drive.fraction(at: model.now))) + " left")

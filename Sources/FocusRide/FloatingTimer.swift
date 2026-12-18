@@ -193,7 +193,7 @@ private struct TimerPill: View {
         return drive?.fraction(at: model.now)
     }
     private var clock: String {
-        session.map { tripClock($0, at: model.now) } ?? clockText(drive?.remaining(at: model.now) ?? 0)
+        session.map { tripClock($0, at: model.now) } ?? clockText(drive?.countdownReading(at: model.now) ?? 0)
     }
 
     var body: some View {

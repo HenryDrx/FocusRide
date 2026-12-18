@@ -1,58 +1,143 @@
 import SwiftUI
 import RideCore
 
-/// Each notch is five minutes. The readout opens the exact time editor.
-struct TimeRuler: View {
+/// AppKit routes wheel events only to the view under the pointer.
+struct TimeRuler: NSViewRepresentable {
     let minutes: Int?
     let choose: (Int) -> Void
-    private let labels = [5, 30, 60, 90, 120]
-    private var value: Int { min(120, max(5, minutes ?? 25)) }
-    private var selection: Int? {
-        guard let minutes, (5...120).contains(minutes) else { return nil }
-        return minutes
+
+    func makeNSView(context: Context) -> Scale {
+        let view = Scale()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.slider)
+        view.setAccessibilityLabel("Focus duration")
+        view.focusRingType = .exterior
+        return view
     }
 
-    var body: some View {
-        GeometryReader { geo in
-            let span = max(1, geo.size.width - 24)
-            ZStack(alignment: .topLeading) {
-                ForEach(1...24, id: \.self) { tick in
-                    let minute = tick * 5
-                    let x = 12 + span * CGFloat(minute - 5) / 115
-                    let major = labels.contains(minute)
-                    Capsule().fill(.white.opacity(major ? 0.95 : 0.55))
-                        .frame(width: 1.5, height: major ? 21 : 11)
-                        .position(x: x, y: 16)
-                    if major {
-                        Text(String(minute))
-                            .font(.system(size: 12, weight: .medium)).monospacedDigit()
-                            .foregroundStyle(DriveInk.secondary).position(x: x, y: 44)
-                    }
+    func updateNSView(_ view: Scale, context: Context) {
+        view.choose = choose
+        if view.ruler.minutes != minutes { view.ruler = DurationRuler(minutes: minutes) }
+        view.updateAccessibility()
+    }
+
+    final class Scale: NSView {
+        var ruler = DurationRuler(minutes: nil) { didSet { needsDisplay = true } }
+        var choose: ((Int) -> Void)?
+        private var lastX: CGFloat?
+        private var settle: Task<Void, Never>?
+
+        override var isFlipped: Bool { true }
+        override var acceptsFirstResponder: Bool { true }
+        override var focusRingMaskBounds: NSRect { bounds }
+        override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill() }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+
+        override func draw(_ dirtyRect: NSRect) {
+            let center = bounds.midX
+            let accent = NSColor(DriveInk.sun)
+            func tick(_ x: CGFloat, width: CGFloat, height: CGFloat, color: NSColor) {
+                color.setFill()
+                let rect = NSRect(x: x - width / 2, y: 16 - height / 2, width: width, height: height)
+                NSBezierPath(roundedRect: rect, xRadius: width / 2, yRadius: width / 2).fill()
+            }
+            func label(_ minute: Int, x: CGFloat, selected: Bool) {
+                let font = NSFont.monospacedDigitSystemFont(ofSize: selected ? 14 : 12, weight: selected ? .bold : .medium)
+                let text = NSAttributedString(string: String(minute), attributes: [
+                    .font: font, .foregroundColor: selected ? NSColor.white : NSColor.white.withAlphaComponent(0.72)
+                ])
+                let size = text.size()
+                guard x >= size.width / 2, x <= bounds.width - size.width / 2 else { return }
+                text.draw(at: NSPoint(x: x - size.width / 2, y: 44 - size.height / 2))
+            }
+
+            for minute in ruler.ticks {
+                let x = ruler.x(for: minute, width: bounds.width)
+                guard x >= 1, x <= bounds.width - 1 else { continue }
+                let major = minute.isMultiple(of: 5)
+                let distance = abs(x - center)
+                if ruler.minutes == nil || distance > 3 {
+                    tick(x, width: major ? 2 : 1.5, height: major ? 21 : 11,
+                         color: .white.withAlphaComponent(major ? 0.88 : 0.48))
                 }
-                if let selection {
-                    Capsule().fill(DriveInk.sun).frame(width: 4, height: 32)
-                        .shadow(color: DriveInk.sun.opacity(0.55), radius: 5)
-                        .position(x: 12 + span * CGFloat(selection - 5) / 115, y: 16)
+                // Keep the center clear even between major ticks or with four-digit values.
+                if major && (ruler.minutes == nil || distance >= 37) { label(minute, x: x, selected: false) }
+            }
+            if let minutes = ruler.minutes {
+                tick(center, width: 4, height: 32, color: accent)
+                label(minutes, x: center, selected: true)
+            }
+        }
+
+        private func change(_ update: (inout DurationRuler) -> Void) {
+            let previous = ruler.minutes
+            update(&ruler)
+            guard let minutes = ruler.minutes, minutes != previous else { return }
+            choose?(minutes)
+            NSAccessibility.post(element: self, notification: .valueChanged)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            window?.makeFirstResponder(self)
+            settle?.cancel()
+            lastX = event.locationInWindow.x
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let lastX else { return }
+            let x = event.locationInWindow.x
+            change { $0.slide(points: x - lastX, width: bounds.width) }
+            self.lastX = x
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            mouseDragged(with: event)
+            lastX = nil
+            ruler.snap()
+        }
+
+        override func scrollWheel(with event: NSEvent) {
+            guard lastX == nil, event.momentumPhase.isEmpty else { return }
+            let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+            let delta = abs(dx) > abs(dy) ? dx : dy
+            settle?.cancel()
+            if !event.hasPreciseScrollingDeltas {
+                change { $0.move(minutes: -delta); $0.snap() }
+                return
+            }
+            change { $0.slide(points: delta, width: bounds.width) }
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+                ruler.snap()
+            } else {
+                settle = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(140))
+                    if !Task.isCancelled { self?.ruler.snap() }
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                let fraction = max(0, min(1, (drag.location.x - 12) / span))
-                let next = 5 + Int((fraction * 23).rounded()) * 5
-                if minutes != next { choose(next) }
-            })
         }
-        .frame(height: 54)
-        .focusable()
-        .onKeyPress(.leftArrow) { choose(max(5, value - 5)); return .handled }
-        .onKeyPress(.rightArrow) { choose(min(120, value + 5)); return .handled }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Focus duration")
-        .accessibilityValue(minutes.map { "\($0) minutes" } ?? "Untimed")
-        .accessibilityAdjustableAction { action in
-            choose(max(5, min(120, value + (action == .increment ? 5 : -5))))
+
+        private func step(_ amount: Double) {
+            settle?.cancel()
+            change { $0.snap(); $0.move(minutes: amount); $0.snap() }
         }
+
+        override func keyDown(with event: NSEvent) {
+            switch event.specialKey {
+            case .leftArrow: step(-5)
+            case .rightArrow: step(5)
+            default: super.keyDown(with: event)
+            }
+        }
+
+        func updateAccessibility() {
+            setAccessibilityMinValue(ruler.limits.lowerBound)
+            setAccessibilityMaxValue(ruler.limits.upperBound)
+            setAccessibilityValue(ruler.minutes)
+            setAccessibilityValueDescription(ruler.minutes.map { "\($0) minutes" } ?? "Untimed")
+        }
+
+        override func accessibilityPerformIncrement() -> Bool { step(5); return true }
+        override func accessibilityPerformDecrement() -> Bool { step(-5); return true }
     }
 }
 

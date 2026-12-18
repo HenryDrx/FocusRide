@@ -51,7 +51,7 @@ struct FocusTimer: View {
             timerButton
                 .padding(.bottom, compact ? 11 : 21)
             TimeRuler(minutes: model.departure.minutes) { model.departure.setDuration($0) }
-                .padding(.horizontal, -7)
+                .frame(height: 54).padding(.horizontal, -7)
             HStack(spacing: compact ? 14 : 20) {
                 Button(model.journal.departure(on: route) > 0 ? "Continue journey" : "Start focus", action: start)
                     .buttonStyle(FocusButton()).keyboardShortcut(.defaultAction)

@@ -2,9 +2,8 @@ import SwiftUI
 import RideCore
 
 func tripClock(_ session: TripSession, at date: Date) -> String {
-    let elapsed = session.elapsed(at: date)
-    guard let target = session.target else { return clockText(Int(elapsed)) }
-    return elapsed < target ? clockText(Int(ceil(target - elapsed))) : "+" + clockText(Int(elapsed - target))
+    let reading = session.clockReading(at: date)
+    return (reading.overtime ? "+" : "") + clockText(reading.seconds)
 }
 
 struct FocusRideHome: View {
