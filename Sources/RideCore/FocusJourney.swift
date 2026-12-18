@@ -1,6 +1,11 @@
 import Foundation
 
 extension TripSession {
+    /// Include completed laps but exclude all driving before this departure.
+    public func drivenMeters(on route: USRoadTrip, at date: Date) -> Double {
+        max(0, route.totalMeters(at: position(on: route, at: date)) - route.totalMeters(at: startPosition))
+    }
+
     /// Timed drives measure focus. Without a time limit, show the car's
     /// actual place along this road or the current lap.
     public func focusProgress(on route: USRoadTrip, at date: Date) -> Double {

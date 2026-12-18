@@ -20,10 +20,16 @@ struct FocusRideApp: App {
             RideMenu(model: model)
         } label: {
             if let session = model.journal.expedition?.session {
-                Label(tripClock(session, at: model.now), systemImage: session.runningSince == nil ? "pause.fill" : model.reminderVisible ? "arrow.uturn.left.circle.fill" : session.isHyperfocus ? "moon.fill" : "steeringwheel")
+                let time = tripClock(session, at: model.now)
+                if session.runningSince == nil { Label(time, systemImage: "pause.fill") }
+                else if model.reminderVisible { Label(time, systemImage: "arrow.uturn.left.circle.fill") }
+                else if session.isHyperfocus { Label(time, systemImage: "moon.fill") }
+                else { Label { Text(time) } icon: { CarMark.image } }
             } else if let drive = model.journal.active {
-                Label(clockText(drive.countdownReading(at: model.now)), systemImage: drive.runningSince == nil ? "pause.fill" : "steeringwheel")
-            } else { Image(systemName: "steeringwheel").accessibilityLabel("FocusRide") }
+                let time = clockText(drive.countdownReading(at: model.now))
+                if drive.runningSince == nil { Label(time, systemImage: "pause.fill") }
+                else { Label { Text(time) } icon: { CarMark.image } }
+            } else { CarMark.image.accessibilityLabel("FocusRide") }
         }
     }
 }

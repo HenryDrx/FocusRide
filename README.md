@@ -20,7 +20,9 @@ Click the location arrow to follow your car or the map button to zoom back out. 
 
 Press Space to pause or resume. Running time includes sleep and time away. A paused session stays paused across restarts. The clock keeps counting overtime until you click **Finish**. Your time and distance go into the logbook. Click **Done** to return to the timer.
 
-The floating timer appears when you switch apps, minimize the dashboard or close it. Drag the right-hand icon to move it. Hover over the bar or click the clock to reveal **Pause** or **Resume**. Focus journeys also have a **Finish focus** button. Click the task or road to reopen the dashboard.
+The floating timer appears above the Dock when you switch apps, minimize the dashboard or close it. Drag anywhere except the action buttons to move it. Each time it reappears, it returns to the bottom center of the screen under the pointer.
+
+Every ten seconds the title cycles through your task (if any), road or circuit, and distance driven this session. Hovering, dragging, pausing or receiving a focus reminder holds the rotation. Click the title to reopen the dashboard. Hover over the bar or click the clock to reveal **Pause** or **Resume**. Focus journeys also have a **Finish focus** button.
 
 **More** shows the full trip details and **Open FocusRide**. Choose **Hide** for this session or **Menu bar only** to keep the bar hidden across sessions.
 

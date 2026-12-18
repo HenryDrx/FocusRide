@@ -64,10 +64,54 @@ struct Overlook: View {
     }
 }
 
+// A template at menu-bar scale. The glass and twin lamps are cutouts so
+// the same silhouette works against both light and dark materials.
+enum CarMark {
+    static let template = draw(side: 18)
+    static let image = Image(nsImage: template).renderingMode(.template)
+    static let wordmark = Image(nsImage: draw(side: 25)).renderingMode(.template)
+
+    private static func draw(side: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+            let car = NSBezierPath()
+            car.move(to: .init(x: 1, y: 9))
+            car.curve(to: .init(x: 2.5, y: 7), controlPoint1: .init(x: 1, y: 8), controlPoint2: .init(x: 1.5, y: 7.5))
+            car.line(to: .init(x: 4, y: 4))
+            car.curve(to: .init(x: 14, y: 4), controlPoint1: .init(x: 5, y: 2), controlPoint2: .init(x: 13, y: 2))
+            car.line(to: .init(x: 15.5, y: 7))
+            car.curve(to: .init(x: 17, y: 9), controlPoint1: .init(x: 16.5, y: 7.5), controlPoint2: .init(x: 17, y: 8))
+            car.line(to: .init(x: 17, y: 14))
+            car.curve(to: .init(x: 15.5, y: 15.5), controlPoint1: .init(x: 17, y: 15), controlPoint2: .init(x: 16.5, y: 15.5))
+            car.line(to: .init(x: 14, y: 15.5))
+            car.line(to: .init(x: 13, y: 14))
+            car.line(to: .init(x: 5, y: 14))
+            car.line(to: .init(x: 4, y: 15.5))
+            car.line(to: .init(x: 2.5, y: 15.5))
+            car.curve(to: .init(x: 1, y: 14), controlPoint1: .init(x: 1.5, y: 15.5), controlPoint2: .init(x: 1, y: 15))
+            car.close()
+            car.move(to: .init(x: 4.5, y: 7))
+            car.line(to: .init(x: 5.5, y: 5))
+            car.curve(to: .init(x: 12.5, y: 5), controlPoint1: .init(x: 6, y: 4), controlPoint2: .init(x: 12, y: 4))
+            car.line(to: .init(x: 13.5, y: 7))
+            car.close()
+            for x in [2.5, 11.5] {
+                car.appendRoundedRect(NSRect(x: x, y: 9, width: 4, height: 2), xRadius: 1, yRadius: 1)
+            }
+            car.transform(using: AffineTransform(scale: side / 18))
+            car.windingRule = .evenOdd
+            NSColor.black.setFill()
+            car.fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
 struct DriveWordmark: View {
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "steeringwheel").font(.system(size: 22, weight: .medium))
+            CarMark.wordmark
             Text("FocusRide")
                 .font(.system(size: 24, weight: .bold))
                 .tracking(0.15)
