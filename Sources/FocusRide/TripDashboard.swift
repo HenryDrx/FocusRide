@@ -9,9 +9,10 @@ func tripClock(_ session: TripSession, at date: Date) -> String {
 struct FocusRideHome: View {
     @ObservedObject var model: RideModel
     @Environment(\.openWindow) private var openWindow
+    @StateObject private var playback = PrintPlayback()
 
     var body: some View {
-        dashboard.background(DashboardWindow(timer: model.floatingTimer)).onAppear {
+        dashboard.environmentObject(playback).background(DashboardWindow(timer: model.floatingTimer)).onAppear {
             let open = openWindow
             model.openDashboard = { open(id: "dashboard"); NSApp.activate(ignoringOtherApps: true) }
         }

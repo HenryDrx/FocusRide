@@ -14,7 +14,9 @@ The live clock changes in five-second steps. The countdown rounds up, and untime
 
 The line beneath the clock shows your progress toward the time you chose. Without a time limit, it tracks your position along the road or current lap. Click the time to change the total duration during a session.
 
-Click the road name or press Shift-Command-R to choose a road before starting. Use the separate map or photo button (Shift-Command-M) to switch between the route map and the travel print. During focus, click the road name to open the map. The whole route stays visible, with the planned session in orange. For a short drive on a long route such as the American circuit, a close-up shows the same stretch in detail. On racing circuits, a full lap colors the whole track and a brighter line shows any extra distance. Untimed drives have no predicted finish. The finish map uses the distance you actually drove.
+Click the road name or press Shift-Command-R to choose a road before starting. Use the separate map or photo button (Shift-Command-M) to switch between the route map and the travel print. During focus, click the road name or the map button to open the map. The whole route stays visible, with the planned session in orange. For a short drive on a long route such as the American circuit, a close-up shows the same stretch in detail. On racing circuits, a full lap colors the whole track and a brighter line shows any extra distance. Untimed drives have no predicted finish. The finish map uses the distance you actually drove.
+
+The travel print moves gently while you focus. The illustrated car follows a short bend in the picture. The map shows your actual journey progress. Use the motion button next to the map to hold the print still without pausing focus. The print also stops when you pause or use Reduce Motion in macOS.
 
 Click the location arrow to follow your car or the map button to zoom back out. **Back to timer** returns to the quiet screen.
 
